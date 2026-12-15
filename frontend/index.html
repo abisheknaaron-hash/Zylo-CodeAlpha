@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6f2">
+  <meta name="description" content="Explore thoughtful everyday essentials across electronics, fashion, home, sports and more at ZYLO.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' https: data:; style-src 'self'; object-src 'none'; base-uri 'self'">
+  <title>ZYLO — Shop Smarter. Live Better.</title>
+  <link rel="preload" as="image" href="/img/wireless-earbuds.webp">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="announcement">A considered edit for everyday living <span>— discover ZYLO</span></div>
+  <header class="site-header">
+    <div class="nav-shell">
+      <button class="menu-toggle" id="menu-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="primary-nav">☰</button>
+      <a class="logo" href="#/" aria-label="ZYLO home">ZYLO</a>
+      <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
+        <a href="#/">Home</a>
+        <a href="#/shop">Shop all</a>
+        <a href="#/shop?sort=new">New arrivals</a>
+        <a href="#/shop?sort=best">Best sellers</a>
+        <a href="#/about">Our story</a>
+      </nav>
+      <div class="nav-actions">
+        <form class="header-search" id="header-search" role="search">
+          <label class="sr-only" for="header-query">Search products</label>
+          <input id="header-query" name="search" type="search" placeholder="Search">
+          <button type="submit" aria-label="Submit product search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg></button>
+        </form>
+        <a href="#/wishlist" aria-label="Wishlist">Saved <b class="nav-count" id="wish-count">0</b></a>
+        <a href="#/profile" aria-label="Account"><span class="account-label" id="acct">Log in</span></a>
+        <a href="#/cart" aria-label="Shopping cart">Bag <b class="nav-count" id="count">0</b></a>
+        <a href="#/admin" id="adm" hidden>Admin</a>
+      </div>
+    </div>
+  </header>
+  <p id="msg" role="status" aria-live="polite"></p>
+  <main id="view" tabindex="-1"></main>
+  <footer class="site-footer">
+    <div class="footer-main">
+      <div>
+        <a class="footer-brand" href="#/">ZYLO</a>
+        <p class="footer-copy">A considered collection of useful things for work, home and everywhere in between.</p>
+      </div>
+      <div class="footer-column"><strong>Discover</strong><a href="#/shop">Shop all</a><a href="#/shop?sort=new">New arrivals</a><a href="#/shop?sort=best">Popular products</a><a href="#/about">About ZYLO</a></div>
+      <div class="footer-column"><strong>Customer care</strong><a href="#/orders">Order history</a><a href="#/faq">Help &amp; FAQ</a><a href="#/contact">Contact</a><a href="#/wishlist">Wishlist</a></div>
+      <div class="footer-column"><strong>Information</strong><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a><a href="#/shipping">Shipping</a><a href="#/returns">Returns</a></div>
+    </div>
+    <div class="footer-bottom"><span>© <span id="year"></span> ZYLO. Demonstration store.</span><span>Cash on Delivery · No online payment processing</span></div>
+  </footer>
+  <script src="api-config.js"></script>
+  <script src="app.js"></script>
+  <script src="admin.js"></script>
+  <script src="home.js"></script>
+  <script src="account.js"></script>
+  <script src="filters.js"></script>
+  <script src="manage.js"></script>
+  <script src="guest.js"></script>
+  <script src="extras.js"></script>
+  <script src="extra.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title">
+  <title id="title">ZYLO product image unavailable</title>
+  <rect width="640" height="640" fill="#eeede7"/>
+  <circle cx="320" cy="270" r="118" fill="#f7f6f2"/>
+  <path d="M253 300h134l-14 120H267z" fill="#d8d4ca"/>
+  <path d="M275 278c0-25 20-45 45-45s45 20 45 45" fill="none" stroke="#a87542" stroke-width="8"/>
+  <text x="320" y="500" fill="#1d211e" font-family="Georgia,serif" font-size="32" letter-spacing="8" text-anchor="middle">ZYLO</text>
+</svg>

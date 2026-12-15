@@ -1,0 +1,33 @@
+module.exports=(app,{h,fail,auth,id,db,str})=>{
+  app.get('/api/products/:id',h(async q=>{const pid=id(q.params.id);
+    const [p]=await db.query('select p.*,c.name category,(select url from product_images where product_id=p.id order by id desc limit 1) image from products p join categories c on c.id=p.category_id where p.id=$1',[pid]);if(!p)fail(404,'Product not found');
+    p.images=await db.query('select url from product_images where product_id=$1 order by id desc limit 6',[pid]);
+    p.reviews=await db.query('select r.rating,r.comment,u.name from reviews r join users u on u.id=r.user_id where r.product_id=$1 order by r.id desc limit 20',[pid]);
+    p.related=await db.query('select id,name,price from products where category_id=$1 and id<>$2 order by id limit 4',[p.category_id,pid]);return p}));
+  const list=u=>db.query('select p.id,p.name,p.price,p.stock,(select url from product_images where product_id=p.id order by id desc limit 1) image from wishlist_items i join wishlists w on w.id=i.wishlist_id join products p on p.id=i.product_id where w.user_id=$1 order by p.name',[u]);
+  app.get('/api/wishlist',auth(),h(q=>list(q.user.id)));
+  app.post('/api/wishlist',auth(),h(async q=>{const pid=id(q.body.productId);
+    if(!(await db.query('select 1 from products where id=$1',[pid])).length)fail(404,'Product not found');
+    const [w]=await db.query('insert into wishlists(user_id) values($1) on conflict(user_id) do update set user_id=excluded.user_id returning id',[q.user.id]);
+    await db.query('insert into wishlist_items values($1,$2) on conflict do nothing',[w.id,pid]);return list(q.user.id)}));
+  app.delete('/api/wishlist/:productId',auth(),h(async q=>{await db.query('delete from wishlist_items where product_id=$1 and wishlist_id in(select id from wishlists where user_id=$2)',[id(q.params.productId),q.user.id]);return list(q.user.id)}));
+  app.post('/api/products/:id/reviews',auth(),h(async q=>{const pid=id(q.params.id),rating=+q.body.rating,comment=str(q.body.comment,'review');
+    if(![1,2,3,4,5].includes(rating))fail(400,'Rating must be 1 to 5');
+    return db.tx(async run=>{
+      await run('select id from products where id=$1 for update',[pid]);
+      const bought=await run("select 1 from orders o join order_items i on i.order_id=o.id where o.user_id=$1 and i.product_id=$2 and o.status='Delivered' limit 1",[q.user.id,pid]);
+      if(!bought.length)fail(403,'You can review this after it is delivered to you');
+      const added=await run('insert into reviews(product_id,user_id,rating,comment) values($1,$2,$3,$4) on conflict do nothing returning id',[pid,q.user.id,rating,comment]);
+      if(!added.length)fail(409,'You already reviewed this product');
+      await run('update products set rating=(select round(avg(rating),1) from reviews where product_id=$1),review_count=(select count(*) from reviews where product_id=$1) where id=$1',[pid]);
+      return true})}));
+  const own=async(run,q,lock='')=>(await run('select o.*,a.full_name,a.address,a.city,a.state,a.pin from orders o join addresses a on a.id=o.address_id where o.id=$1 and o.user_id=$2'+lock,[id(q.params.id),q.user.id]))[0]||fail(404,'Order not found');
+  app.get('/api/orders/:id',auth(),h(async q=>{const o=await own(db.query,q);
+    o.items=await db.query('select product_id,name,price,quantity from order_items where order_id=$1',[o.id]);
+    o.history=await db.query('select status,created_at from order_status_history where order_id=$1 order by id',[o.id]);return o}));
+  app.post('/api/orders/:id/cancel',auth(),h(q=>db.tx(async run=>{const o=await own(run,q,' for update of o');
+    if(!['Pending','Confirmed','Processing'].includes(o.status))fail(409,'This order can no longer be cancelled');
+    await run('update products p set stock=p.stock+i.quantity from order_items i where i.order_id=$1 and p.id=i.product_id',[o.id]);
+    await run("update orders set status='Cancelled',updated_at=now() where id=$1",[o.id]);
+    await run("insert into order_status_history(order_id,status) values($1,'Cancelled')",[o.id]);return true})));
+};

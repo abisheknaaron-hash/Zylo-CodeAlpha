@@ -1,0 +1,21 @@
+const bcrypt=require('bcryptjs'),rate=require('express-rate-limit');
+module.exports=(app,{h,fail,auth,id,db,str})=>{
+  const mail=v=>/^\S+@\S+\.\S+$/.test(str(v,'email'))?v.trim().toLowerCase():fail(400,'Enter a valid email');
+  const me=async u=>(await db.query('select name,email,phone from users where id=$1',[u]))[0];
+  app.get('/api/profile',auth(),h(q=>me(q.user.id)));
+  app.put('/api/profile',auth(),h(async q=>{await db.query('update users set name=$1,phone=$2,updated_at=now() where id=$3',[str(q.body.name,'name'),str(q.body.phone,'phone'),q.user.id]);return me(q.user.id)}));
+  app.put('/api/profile/password',rate({windowMs:15*60e3,limit:10}),auth(),h(async q=>{const {current,password}=q.body;
+    const [u]=await db.query('select password_hash from users where id=$1',[q.user.id]);
+    if(!await bcrypt.compare(String(current),u.password_hash))fail(400,'Current password is wrong');
+    if(typeof password!=='string'||password.length<8)fail(400,'New password needs 8+ characters');
+    await db.query('update users set password_hash=$1,updated_at=now() where id=$2',[await bcrypt.hash(password,12),q.user.id]);return true}));
+  const list=u=>db.query('select id,full_name,email,phone,address,city,state,pin from addresses where user_id=$1 and saved order by id desc',[u]);
+  const read=b=>{const v=['fullName','email','phone','address','city','state','pin'].map(k=>str(b[k],k));if(!/^\d{6}$/.test(v[6]))fail(400,'PIN code must be 6 digits');return v};
+  app.get('/api/addresses',auth(),h(q=>list(q.user.id)));
+  app.post('/api/addresses',auth(),h(async q=>{await db.query('insert into addresses(user_id,full_name,email,phone,address,city,state,pin,saved) values($1,$2,$3,$4,$5,$6,$7,$8,true)',[q.user.id,...read(q.body)]);return list(q.user.id)}));
+  app.put('/api/addresses/:id',auth(),h(async q=>{const r=await db.query('update addresses set full_name=$1,email=$2,phone=$3,address=$4,city=$5,state=$6,pin=$7 where id=$8 and user_id=$9 and saved returning id',[...read(q.body),id(q.params.id),q.user.id]);return r.length?list(q.user.id):fail(404,'Address not found')}));
+  app.delete('/api/addresses/:id',auth(),h(async q=>{const r=await db.query('delete from addresses where id=$1 and user_id=$2 and saved returning id',[id(q.params.id),q.user.id]);return r.length?list(q.user.id):fail(404,'Address not found')}));
+  app.post('/api/contact',rate({windowMs:15*60e3,limit:10}),h(async q=>{const b=q.body,message=typeof b.message==='string'&&b.message.trim()&&b.message.length<=2000?b.message.trim():fail(400,'Enter a message up to 2000 characters');
+    await db.query('insert into contact_messages(name,email,subject,message) values($1,$2,$3,$4)',[str(b.name,'name'),mail(b.email),str(b.subject,'subject'),message]);return true}));
+  app.get('/api/admin/messages',auth('admin'),h(()=>db.query('select * from contact_messages order by id desc limit 50')));
+};

@@ -1,0 +1,39 @@
+Fluent Emoji 3D artwork (c) Microsoft, MIT License, via @lobehub/fluent-emoji-3d.
+
+Product photographs
+The 30 product photographs below are from Unsplash and are used under the Unsplash License:
+https://unsplash.com/license
+The license permits free commercial use without attribution. Attribution is included here as
+a courtesy. Images were downloaded as square WebP crops; product records and catalog fields
+were not changed.
+
+analog-watch.webp — Nayyer Younas — https://unsplash.com/photos/a-watch-sitting-on-top-of-a-white-surface-47JCt9zK_1E
+badminton-racket.webp — Allison Saeng — https://unsplash.com/photos/a-badminton-racket-and-two-shuttles-on-a-green-surface-VRqmHMYMq1c
+bluetooth-speaker.webp — Lynda Sanchez — https://unsplash.com/photos/oval-grey-portable-speaker-on-white-surface--WB52caEpmI
+canvas-backpack.webp — Wiser by the Mile — https://unsplash.com/photos/black-and-brown-backpack-on-white-textile-1Frndjy7tkM
+ceramic-mug-set.webp — Mel Poole — https://unsplash.com/photos/two-white-ceramic-mugs-qVg2lhK4sVY
+chino-trousers.webp — Sviatoslav Huzii — https://unsplash.com/photos/brown-pants-on-white-textile-oY2TjA4uWk8
+coffee-press.webp — Hrushi Chavhan — https://unsplash.com/photos/a-french-press-coffee-maker-on-a-wooden-table-U8Kq-UbCkOY
+cotton-tee.webp — mockupbee — https://unsplash.com/photos/a-white-shirt-on-a-white-background-4rUYuwJ2vGw
+denim-jacket.webp — kemal alkan — https://unsplash.com/photos/blue-washed-jacket-hanging-on-white-door-_BDBEP0ePQc
+desk-lamp.webp — Andrej Lišakov — https://unsplash.com/photos/gray-balanced-arm-lamp-on-brown-wooden-table-3A4XZUopCJA
+dumbbell-pair.webp — Greg Rosenke — https://unsplash.com/photos/black-and-silver-dumbbells-on-white-background-0zkJ1EsH9dY
+football.webp — Connor Coyne — https://unsplash.com/photos/white-and-blue-soccer-ball-on-green-grass-field-OgqWLzWRSaI
+hardcover-journal.webp — Prophsee Journals — https://unsplash.com/photos/a-green-notebook-sitting-on-top-of-a-wooden-table-KAnmK-kavKM
+hoodie.webp — Mediamodifier — https://unsplash.com/photos/white-hoodie-and-distressed-jeans-kJXGTOY1wLQ
+indoor-planter.webp — Andrew Reshetov — https://unsplash.com/photos/green-plant-on-white-ceramic-pot-f8tr3-MJzhc
+leather-wallet.webp — suraj kumar — https://unsplash.com/photos/brown-leather-bifold-wallet-on-white-table-LBKDJI8Ernw
+linen-shirt.webp — Nimble Made — https://unsplash.com/photos/white-button-up-shirt-on-clothes-hanger-hMMXhKSZk7k
+mechanical-keyboard.webp — JL Cabrera — https://unsplash.com/photos/a-black-and-white-keyboard-with-red-keys-p5rgceFiOH0
+power-bank.webp — I'M ZION — https://unsplash.com/photos/black-smartphone-and-green-powerbank-close-up-photography-APdfyW0Aq-E
+scented-candle.webp — Luma Candles — https://unsplash.com/photos/black-round-container-on-white-tissue-paper-B0G8xzwTVWc
+smart-watch.webp — Adrian Regeci — https://unsplash.com/photos/silver-and-black-smart-watch-3aYiwus7sKU
+storage-basket.webp — Sina Saadatmand — https://unsplash.com/photos/gray-woven-round-basket-on-white-textile-siGGsRqd9z4
+sunglasses.webp — Colin Lloyd — https://unsplash.com/photos/black-framed-sunglasses-on-white-surface-DQcu4QOdj5c
+throw-blanket.webp — Artur Ament — https://unsplash.com/photos/a-stack-of-blankets-sitting-on-top-of-each-other-WB7wXI8S0SE
+travel-pouch.webp — Sebastian Schuster — https://unsplash.com/photos/a-light-colored-toiletry-bag-on-a-wooden-surface-aBUfH22N_Xk
+umbrella.webp — Anh Nguyen — https://unsplash.com/photos/black-umbrella-KHyyLfu8qv0
+wall-clock.webp — Alex Lion — https://unsplash.com/photos/white-analog-wall-clock-at-10-00-Sm1gk_Xu3UM
+water-bottle.webp — charlesdeluvio — https://unsplash.com/photos/clear-plastic-bottle-on-white-table-edBR3b2JAuA
+wireless-earbuds.webp — Daniel Romero — https://unsplash.com/photos/black-and-white-headphones-on-white-table-6V5vTuoeCZg
+yoga-mat.webp — Tuaans — https://unsplash.com/photos/two-rolled-yoga-mats-stand-against-a-wall-YmaOkRjoBVc

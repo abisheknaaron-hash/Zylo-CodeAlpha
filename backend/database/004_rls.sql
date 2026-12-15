@@ -1,0 +1,15 @@
+alter table users enable row level security;
+alter table categories enable row level security;
+alter table products enable row level security;
+alter table product_images enable row level security;
+alter table carts enable row level security;
+alter table cart_items enable row level security;
+alter table wishlists enable row level security;
+alter table wishlist_items enable row level security;
+alter table addresses enable row level security;
+alter table orders enable row level security;
+alter table order_items enable row level security;
+alter table order_status_history enable row level security;
+alter table reviews enable row level security;
+alter table newsletter_subscribers enable row level security;
+alter table contact_messages enable row level security;
