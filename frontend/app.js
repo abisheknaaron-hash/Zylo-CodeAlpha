@@ -4,8 +4,18 @@ const apiUrl=path=>`${String(globalThis.ZYLO_API_BASE_URL||'').replace(/\/+$/,''
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const me=()=>JSON.parse(localStorage.zylo||'null'),say=t=>$('#msg').textContent=t;
 let cats,filter={search:'',category:'',sort:'',page:1},key=crypto.randomUUID(),renderGeneration=0;
-async function api(url,method='GET',body){const r=await fetch(apiUrl(url),{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+(me()?.token||'')},body:body&&JSON.stringify(body)});
-  const j=await r.json().catch(()=>({message:'Server unreachable. Try again.'}));if(r.status===401&&me()){delete localStorage.zylo;location.hash='#/login'}if(!j.success)throw Error(j.message);return j.data}
+async function api(url,method='GET',body){
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+  let r;
+  try{r=await fetch(apiUrl(url),{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+(me()?.token||'')},body:body&&JSON.stringify(body),signal:controller.signal})}
+  catch(e){if(e.name==='AbortError')throw Error('The store API did not respond within 15 seconds. Please retry.');
+    throw Error('The store API could not be reached. Check the connection or API origin, then retry.')}
+  finally{clearTimeout(timeout)}
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&me()){delete localStorage.zylo;location.hash='#/login'}
+  if(!r.ok||!j.success)throw Error(`The store API returned HTTP ${r.status}${j.message?`: ${j.message}`:''}.`);
+  return j.data
+}
 const field=(n,l,t='text')=>`<input name="${n}" type="${t}" placeholder="${l}" aria-label="${l}" required>`;
 const pages={
  async ''(){
@@ -81,10 +91,16 @@ async function render(){
     view.innerHTML=content;
     view.setAttribute('aria-busy','false');
     const count=$('#count');
-    count.textContent=u?(await api('/cart')).length||'0':Object.keys(typeof guest==='function'?guest():{}).length||'0';
-    if(generation!==renderGeneration)return;
     const wishCount=$('#wish-count');
-    if(wishCount)wishCount.textContent=u?(await api('/wishlist')).length||'0':'0';
+    if(u){
+      const [cartResult,wishlistResult]=await Promise.allSettled([api('/cart'),api('/wishlist')]);
+      if(generation!==renderGeneration)return;
+      count.textContent=cartResult.status==='fulfilled'?(cartResult.value.length||'0'):'';
+      if(wishCount)wishCount.textContent=wishlistResult.status==='fulfilled'?(wishlistResult.value.length||'0'):'';
+    }else{
+      count.textContent=Object.keys(typeof guest==='function'?guest():{}).length||'0';
+      if(wishCount)wishCount.textContent='0';
+    }
     if(generation!==renderGeneration)return;
     const activeNav=document.querySelectorAll('.primary-nav a');
     activeNav.forEach(a=>a.classList.toggle('is-current',a.getAttribute('href')===`#/${page}`));

@@ -47,18 +47,21 @@ const shelf = (title, items, href, eyebrow) => `<section class="home-section">
 </section>`;
 
 pages[''] = async () => {
-  const [categories, featured, fresh, best] = await Promise.all([
+  const results = await Promise.allSettled([
     api('/categories'),
     api('/products?sort='),
     api('/products?sort=new'),
     api('/products?sort=best')
   ]);
+  const unavailable = results.find(result => result.status === 'rejected');
+  const values = results.map(result => result.status === 'fulfilled' ? result.value : []);
+  const [categories, featured, fresh, best] = values;
   const promo = featured
     .filter(p => Number(p.original_price) > Number(p.price))
     .sort((a, b) => ((b.original_price - b.price) / b.original_price) - ((a.original_price - a.price) / a.original_price))[0];
   const heroMain = featured.find(p => p.image)?.image || '/img/wireless-earbuds.webp';
   const heroSide = fresh.find(p => p.image && p.image !== heroMain)?.image || '/img/desk-lamp.webp';
-  return `<section class="hero">
+  return `${unavailable ? `<div class="service-notice" role="status"><strong>Some store content is temporarily unavailable.</strong> ${esc(unavailable.reason?.message||'Please retry in a moment.')} <button class="button secondary" type="button" data-retry>Retry</button></div>` : ''}<section class="hero">
     <div class="hero-copy">
       <span class="eyebrow">The ZYLO edit · ${categories.length} collections</span>
       <h1>Good things,<br>well chosen.</h1>

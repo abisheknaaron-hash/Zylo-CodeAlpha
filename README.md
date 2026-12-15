@@ -57,7 +57,7 @@ Use `npm.cmd` in PowerShell if the execution policy blocks `npm.ps1`; `START.bat
 
 The backend reads `backend/.env`; use `backend/.env.example` as the variable-name reference. Configure `JWT_SECRET` with a private random value of at least 32 characters. Leave `DATABASE_URL` empty for the local PGlite database, or set it to the authorized PostgreSQL connection URL. Never put database credentials, JWT secrets, or the Supabase service key in frontend files or commit `.env`.
 
-Backend variables: `JWT_SECRET`, `NODE_ENV`, `PORT`, `TRUST_PROXY`, `FRONTEND_ORIGIN`, `DATABASE_URL`, `PGLITE_DIR`, and optional `ADMIN_EMAIL`/`ADMIN_PASSWORD` for local provisioning. Product-image storage additionally accepts server-only `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`. The Vercel frontend build requires the public backend origin in `ZYLO_API_BASE_URL`; Render uses `FRONTEND_ORIGIN` for its HTTPS CORS allowlist.
+Backend variables: `JWT_SECRET`, `NODE_ENV`, `PORT`, `TRUST_PROXY`, `FRONTEND_ORIGIN`, `DATABASE_URL`, optional `PGSSLROOTCERT`, `PGLITE_DIR`, and optional `ADMIN_EMAIL`/`ADMIN_PASSWORD` for local provisioning. If the PostgreSQL provider requires a custom CA, `PGSSLROOTCERT` must be an absolute path to its trusted PEM CA certificate; TLS verification remains enabled. Product-image storage additionally accepts server-only `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`. The Vercel frontend build requires the public backend origin in `ZYLO_API_BASE_URL`; Render uses `FRONTEND_ORIGIN` for its HTTPS CORS allowlist.
 
 ## Production architecture
 
@@ -99,8 +99,8 @@ Captured on 2026-12-15 from the locally running app backed by disposable PGlite 
 | [Create Account tab](./docs/submission-screenshots/create-account-tab.png) | Registration form in its separate account tab |
 | [Admin dashboard](./docs/submission-screenshots/admin-dashboard.png) | Dashboard metrics and reports |
 
-For a fuller presentation, capture order confirmation/history using a disposable test order, admin product/order management, and mobile layouts. Never include real customer information, credentials, or production data. The files are currently in the working tree; this checkout still needs a configured GitHub remote and commit before they can be submitted from GitHub.
+For a fuller presentation, capture order confirmation/history using a disposable test order, admin product/order management, and mobile layouts. Never include real customer information, credentials, or production data. The repository has an initial commit on `main`; production redeployment remains blocked on the database TLS trust configuration described in [the deployment guide](./docs/DEPLOYMENT_GUIDE.md).
 
 ## Deployment status
 
-Deployment configuration and production documentation are prepared, but Supabase, Render, and Vercel require owner account setup and secrets. No live database migration or external deployment has been run or claimed complete.
+Vercel and Render deployments are available at [the Vercel frontend](https://zylo-codealpha-frontend.vercel.app) and [the Render API](https://zylo-m9nq.onrender.com). Read-only checks on 2026-12-15 confirmed the API origin and CORS preflight, but `/api/health` currently returns HTTP 503 because the PostgreSQL connection fails with a TLS certificate-chain error. Do not treat production as healthy until the provider's trusted CA configuration is resolved and `/api/health` plus catalog requests return successfully. No production migration or write operation was run during that diagnosis.

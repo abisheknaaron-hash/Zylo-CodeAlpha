@@ -5,6 +5,9 @@ test('customer order and admin update',async()=>{
   const srv=require('../server').listen(0),base=`http://localhost:${srv.address().port}/api`;
   const call=async(u,method='GET',body,token)=>{const r=await fetch(base+u,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body&&JSON.stringify(body)});return {status:r.status,...await r.json()}};
   try{
+    const health=await call('/health');
+    assert.equal(health.status,200);
+    assert.equal(health.data.database,'connected');
     const reg={name:'A',email:'a@test.local',phone:'9999999999',password:'password123',confirm:'password123'};
     const t=(await call('/auth/register','POST',reg)).data.token;
     assert.equal((await call('/auth/register','POST',reg)).status,409);

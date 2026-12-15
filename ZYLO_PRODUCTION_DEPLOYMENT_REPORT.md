@@ -15,7 +15,7 @@
 | API | Express JSON API, served with static assets in local/same-origin mode; the production Vercel frontend calls the Render backend origin directly using `ZYLO_API_BASE_URL`. No Vercel API proxy/rewrite is configured. |
 | Deployment | Render Blueprint assumes the repository root is this project; Vercel project root should be `frontend`. |
 
-## Current completion audit — 2026-12-12
+## Current completion audit — 2026-12-15
 
 | Work area | Status | Current evidence |
 |---|---|---|
@@ -23,10 +23,10 @@
 | Product photography | COMPLETED | Replaced the 30 product artwork files with distinct 900×900 Unsplash photos under the Unsplash License; product records and catalog fields were not changed. Credits and license are recorded in `frontend/img/LICENSE.txt`. |
 | Product images across storefront/admin | COMPLETED | Home, shop, detail, guest/member cart, wishlist, and admin product list/edit now use each product's image. All 30 image endpoints returned HTTP 200 and decoded at 900px in local browser checks. |
 | Mobile visual regression | COMPLETED | Verified home, shop, detail, cart, and admin product pages at 375px; corrected a narrow-screen header overflow without changing the existing layout system. |
-| Supabase production connection/schema | BLOCKED | No production `DATABASE_URL` or project URL is configured here. User confirmed the target backup and authorized migration conditionally, but the project/target schema cannot be independently checked without private dashboard configuration. No production query or migration was run. |
-| Render production deployment | NOT STARTED | Blueprint exists; no deployed service, production environment, or public health URL is configured/available. |
-| Vercel production deployment | NOT STARTED | Build configuration exists; `frontend/api-config.js` is empty, no Vercel project metadata or production URL is present. |
-| Live customer/admin smoke tests | BLOCKED | Requires real deployed URLs and private production configuration; no production order was created. |
+| Supabase production connection/schema | BLOCKED | The public Render health endpoint returns HTTP 503 (`Database unavailable`); the reported `SELF_SIGNED_CERT_IN_CHAIN` matches a verified PostgreSQL TLS failure. Private target host, certificate, schema, and backup cannot be inspected. No production migration or write was run. |
+| Render production deployment | PARTIALLY COMPLETED | The supplied service is live, but health is degraded until the PostgreSQL certificate chain is trusted. |
+| Vercel production deployment | COMPLETED, FRONTEND FUNCTIONALITY BLOCKED BY API | The live `api-config.js` points to the supplied Render API. CORS preflight is allowed; catalog APIs fail while the database is unavailable. |
+| Live customer/admin smoke tests | BLOCKED | Read-only health/catalog checks were performed. Authentication, shopping, checkout, admin, and any write workflow were not exercised against production; no production order was created. |
 
 ## Production-readiness checklist
 
@@ -34,23 +34,23 @@
 |---|---|---|
 | Architecture and deployment roots identified | COMPLETED | Standalone repository root is this project; Render uses the repository root, and Vercel root is `frontend`. |
 | Render production service template | COMPLETED | `render.yaml` uses backend `npm ci`, `npm start`, `NODE_ENV=production`, `TRUST_PROXY=1`, generated JWT secret, and `/api/health`. |
-| Vercel static build and API base URL | CONFIGURED, NOT DEPLOYED | Frontend build emits `dist/` and requires public `ZYLO_API_BASE_URL`; an actual Render origin and deployed Vercel project are not available. |
-| Backend CORS policy | CONFIGURED, NOT LIVE-VERIFIED | Production requires an HTTPS `FRONTEND_ORIGIN` allowlist; preflight, methods, and disallowed origins are covered by automated tests. The production Vercel origin is not configured here. |
-| Database TLS and pool handling | COMPLETED | PostgreSQL pool uses TLS certificate verification, connection/idle timeouts, max pool size, and safe pool error logging. `sslmode=require` is accepted without disabling certificate validation. |
+| Vercel static build and API base URL | LIVE-VERIFIED | The production build succeeds with the supplied HTTPS Render origin; deployed `/api-config.js` contains that same origin. |
+| Backend CORS policy | LIVE-VERIFIED | Render returns HTTP 204 and the exact `Access-Control-Allow-Origin` value for the supplied Vercel origin's preflight. |
+| Database TLS and pool handling | PARTIALLY COMPLETED | TLS verification is always enabled. A reported `SELF_SIGNED_CERT_IN_CHAIN` and live health 503 indicate the current database chain is not trusted by the Render runtime. Optional `PGSSLROOTCERT` support and host/code-only database diagnostics are implemented; the provider CA still must be configured privately. |
 | Migration mechanism | COMPLETED | Ordered migrations run explicitly, with transaction/checksum tracking. No production migration was executed. |
 | Sample-seed protection | COMPLETED | `npm run setup` now rejects `NODE_ENV=production`; production admin provisioning is separate. |
 | COD payment state | COMPLETED LOCALLY | Migration `006_payment_status.sql` gives COD orders a persistent `PENDING` payment state; customer and admin views display it, and fulfillment updates leave it unchanged. Applied and verified only on isolated PGlite in this task. |
 | Admin provisioning path | COMPLETED | `npm run provision-admin` securely hashes a configured admin password; it rejects a customer account collision. Configure secrets temporarily in Render and remove the password variable after use. |
 | Admin provisioning validation | COMPLETED | On isolated PGlite, the command created an admin and a subsequent run updated its password hash. |
 | Secret-file ignore rules | COMPLETED | Root, backend, and frontend ignore `.env*`, while keeping `.env.example` trackable. The actual `backend/.env` exists locally; its contents were not displayed. |
-| Tracked-secret/history review | PARTIALLY COMPLETED | The standalone `zylo/` Git repository has been initialized but has no commits or remote yet. The local `.env` is ignored and not staged; there is no repository history to scan until the first commit. |
+| Tracked-secret/history review | COMPLETED FOR INITIAL COMMIT | The first commit contains the approved 97-file candidate set. Environment secrets and local data files were excluded by the staging audit; no deployment credential value was added by this repair. |
 | Product photo assets and usage credits | COMPLETED | All 30 product images are distinct square WebP photos; Unsplash license and photographer/source links are recorded in `frontend/img/LICENSE.txt`. |
 | Product images in cart, wishlist, and admin | COMPLETED | API responses now include image paths for each surface; browser checks confirmed the actual photos load. |
 | Mobile header regression | COMPLETED | Reduced only the narrow-screen action gap; checked 375px layouts for home, shop, details, cart, and admin products with no horizontal overflow. |
-| Supabase schema/current data | BLOCKED | No `DATABASE_URL` was configured in `backend/.env`; no live Supabase project or database was accessed. The user confirmed backup status, but the intended project/schema cannot be independently verified here. |
-| Supabase migrations | BLOCKED | User authorized migration conditionally after backup; still requires private Render `DATABASE_URL` configuration and live target-schema review. No production data was changed. |
-| Render deployment/public health | NOT STARTED | No Render authorization or service URL. |
-| Vercel deployment/public URL | NOT STARTED | No Vercel authorization or production backend URL. |
+| Supabase schema/current data | BLOCKED | Production health failed while attempting database connectivity. The private database hostname/project and schema cannot be confirmed from public responses. |
+| Supabase migrations | BLOCKED | No production migration was run. First resolve and verify the target connection, confirm backup, and review migration effects. |
+| Render deployment/public health | PARTIALLY COMPLETED | Public service responds, but `/api/health` is HTTP 503 until the database TLS chain is trusted. |
+| Vercel deployment/public URL | COMPLETED, API-DEPENDENT FEATURES BLOCKED | Public frontend is served and configured for Render; catalog requests fail because the backend database connection is unhealthy. |
 | Production customer/admin smoke tests | BLOCKED | Requires both deployed URLs and a designated test account/product. No real order was placed. |
 | Email/password-reset delivery | BLOCKED | No email provider exists. Production reset requests now fail explicitly with HTTP 503 rather than returning a success-shaped response without sending mail. |
 | Persistent product-image uploads | PARTIALLY COMPLETED | Production uploads require configured Supabase Storage; without it the endpoint returns HTTP 503 instead of writing to ephemeral Render storage. |
@@ -59,11 +59,13 @@
 
 - PostgreSQL TLS verification is enforced; unsupported connection-string SSL options are rejected to prevent a URL option from silently disabling verification.
 - Production CORS is exact-origin allowlisted and requires HTTPS. No credential cookies are used or allowed.
-- Express now exposes a database health endpoint, returns JSON for unknown API routes, and logs only error codes for server-side failures.
+- Express exposes a database health endpoint, returns JSON for unknown API routes, and does not return database details to clients. On PostgreSQL failures, server logs now include only the parsed database hostname and error code; connection credentials and query text are not logged.
+- PostgreSQL can use an optional provider-supplied CA file through `PGSSLROOTCERT`; the certificate is parsed and TLS certificate verification remains enabled.
+- Frontend API requests now time out after 15 seconds and report the HTTP status, while the homepage degrades to empty collection states with a retry notice if its API calls fail.
 - Production startup does not auto-run schema changes; migration execution is explicit.
 - Production setup cannot seed the sample catalog. Admin provisioning is separate and uses bcrypt; no admin-registration API was added.
 - Product uploads cannot silently write to ephemeral production disk if Supabase Storage credentials are absent.
-- Local `.env` values were not printed. The file has a non-empty `JWT_SECRET` but no `DATABASE_URL`; local acceptance used isolated PGlite. `FRONTEND_ORIGIN` and `ZYLO_API_BASE_URL` are not configured with production origins.
+- Local `.env` values were not printed. It is ignored and was not changed. Production origins are configured in hosting environments rather than committed source; the deployed frontend API origin and CORS allowlist were verified read-only.
 - SQL uses parameterized values for database inputs; the product sort expression is selected from a fixed allowlist.
 - `backend/database/004_rls.sql` enables RLS without client policies. This app connects directly through the backend PostgreSQL role and does not use the Supabase anon key. Configure a server-side database role with the privileges required by these migrations and runtime queries; never put the database URL or service key in Vercel.
 - The Vercel response CSP permits HTTPS connections for the separately hosted API; the build also emits a stricter meta CSP with the exact configured API origin. The generated API base is public configuration, not a credential.
@@ -74,6 +76,7 @@
 | Variable | Purpose | Configure in | Visibility / requirement |
 |---|---|---|---|
 | `DATABASE_URL` | Supabase PostgreSQL connection URL consumed by `pg` | Render | **Private, required.** Use a server-side PostgreSQL URL and TLS. Never configure in Vercel. |
+| `PGSSLROOTCERT` | Optional absolute path to the database provider's trusted PEM CA certificate | Render | Set only when the database CA is not in the platform trust store; upload the CA as a Render Secret File and keep certificate verification enabled. |
 | `JWT_SECRET` | Signs and verifies customer/admin JWTs | Render | **Private, required; 32+ characters.** Render Blueprint generates a value. |
 | `FRONTEND_ORIGIN` | Exact allowed Vercel site origin(s), comma-separated if multiple trusted HTTPS origins are required | Render | Public origin, **required in production**; no path. |
 | `NODE_ENV` | Enables production behavior and protections | Render | Non-secret; set to `production`. |
@@ -124,7 +127,7 @@ The backend result below was recorded on 2026-12-15 before the documentation-onl
 - Admin provisioning CLI on isolated PGlite: **passed**; created an administrator, then updated its hash on a subsequent invocation.
 - Backend production dependency audit: `npm audit --omit=dev` — **0 vulnerabilities reported**.
 - Documentation consistency review: reconciled Node.js requirements, environment names, direct Render API calls/CORS, migration instructions, and historical test reporting. No application, package, deployment, environment, or database files were changed in that review.
-- Live Supabase, Render, and Vercel tests: **not run**; there are no configured production origins to test.
+- At the time of those earlier test runs, live Supabase, Render, and Vercel tests had not been run because production origins were not yet available. The read-only live checks performed on 2026-12-15 are recorded in the later **Live production diagnosis and repair verification** section.
 
 ## Exact external deployment steps still required
 
@@ -149,14 +152,14 @@ The backend result below was recorded on 2026-12-15 before the documentation-onl
 7. **Storage (optional):** if admins will upload product images, create/configure the expected `product-images` Supabase Storage bucket and set `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` privately in Render.
 8. **Live acceptance:** verify the actual public frontend/backend origins, `/api/health`, products/categories, CORS preflight, authentication/admin protection, and then use an explicitly designated test customer/product only after authorizing a test order. No live COD order has been placed.
 
-## Deployment URLs and final state
+## Deployment URLs and final state — 2026-12-15
 
-- Public backend URL: **NOT AVAILABLE — no Render deployment**.
-- Public frontend URL: **NOT AVAILABLE — no Vercel deployment**.
-- Production database: **NOT CONFIGURED/VERIFIED in this task**.
-- Migration approval: **RECEIVED**, conditional on the target backup and Render `DATABASE_URL` being configured. Remaining manual configuration: Supabase project/connection, Render service secrets, and Vercel project/origin.
+- Public backend URL: https://zylo-m9nq.onrender.com — responds, but health is HTTP 503 because PostgreSQL TLS validation fails.
+- Public frontend URL: https://zylo-codealpha-frontend.vercel.app — served; API origin is configured correctly, but database-backed content fails through the backend.
+- Production database: **CONNECTION UNHEALTHY / TARGET UNVERIFIED**. Public API behavior identifies PostgreSQL connectivity as the failing dependency. The literal hostname and CA cannot be read from Render private configuration in this session.
+- Migration approval: **CONDITIONAL ONLY**. No production migration, checkout, or other write was run. Confirm the database target and backup before any migration.
 
-**Final status: PARTIALLY COMPLETED / BLOCKED.** The application and deployment preparation are implemented and locally tested. Migration authorization is recorded, but external account configuration, production secrets, target schema review, deployment, and public smoke testing remain outstanding.
+**Final status: PARTIALLY COMPLETED / BLOCKED.** The live Vercel-to-Render origin and CORS are verified, but production is not healthy until the correct database CA trust is configured in Render and the database connection is verified.
 
 ## CodeAlpha submission review — 2026-12-15
 
@@ -164,6 +167,41 @@ The backend result below was recorded on 2026-12-15 before the documentation-onl
 - **Local verification:** `/api/health` succeeded against disposable PGlite. Browser review rendered the storefront home, shop/search, product detail, cart/COD checkout form, wishlist, separate Login/Create Account tabs, and admin dashboard. The production static build passed with a synthetic API origin. No real order was placed.
 - **Screenshots:** eight local screenshots are stored in `docs/submission-screenshots/`. They use sample catalog data and blank forms, not production/customer data.
 - **Environment security:** `backend/.env` and `backend/.data/` are ignored; the environment template has no actual secret values. The local `.env` content was not printed. No database or log artifacts were found in the project outside ignored paths. The persistent database was not changed.
-- **GitHub:** **BLOCKED** pending remote configuration and owner approval to stage/commit/publish. The approved standalone repository root is `C:\Users\aaron\Desktop\ZYLO\zylo`, initialized on `main`; it has no commits or remote. No files were staged or committed.
-- **Production:** still **BLOCKED** on the owner-configured Supabase connection and backup/schema review, Render/Vercel accounts and secrets, and public service URLs. This submission-preparation pass did not connect to production, migrate data, or deploy.
+- **GitHub:** the approved standalone repository root is `C:\Users\aaron\Desktop\ZYLO\zylo`; it is on `main` and has the initial release commit. Repair changes in this report are not yet committed or pushed.
+- **Production:** Render and Vercel are deployed, but database-backed functionality is **BLOCKED** on the trusted CA/connection configuration. Only read-only health, catalog, frontend API-config, and CORS checks were run on public services.
 - **Optional further screenshots:** order confirmation/history using disposable test data, admin product/order management, and mobile layouts. No real order is required or recommended for CodeAlpha evidence.
+
+## Live production diagnosis and repair verification — 2026-12-15
+
+| Check | Result |
+|---|---|
+| Vercel HTML and runtime API configuration | HTTP 200; deployed `api-config.js` points to `https://zylo-m9nq.onrender.com`. |
+| Render CORS preflight from the supplied Vercel origin | HTTP 204; response allows exactly `https://zylo-codealpha-frontend.vercel.app`. |
+| Render `/api/health` | HTTP 503 with `Database unavailable`. |
+| Render `/api/products`, `/api/categories`, `/api/settings` | HTTP 500 while the database connection is unhealthy. |
+| Reported Render TLS error | `SELF_SIGNED_CERT_IN_CHAIN`; this identifies the PostgreSQL TLS chain as the failing dependency because `/api/health` performs `SELECT 1`. The Supabase Storage integration is not called by health/catalog GET routes. |
+| Literal database hostname | Not exposed by public responses and not available from private Render environment/log access. New backend logs emit only the parsed host and TLS error code on database failures, allowing confirmation after redeployment without printing credentials. |
+| Production writes | None. No checkout, admin mutation, migration, seed, or database reset was attempted. |
+
+### Changes made
+
+- Added optional `PGSSLROOTCERT` support for a provider-supplied absolute path to a PEM CA certificate. The certificate is parsed as an X.509 CA, and `rejectUnauthorized: true` remains enforced.
+- Added PostgreSQL failure logs containing only the parsed database hostname and error code; credentials, SQL text, and connection-string values are not logged.
+- Made frontend requests time out after 15 seconds and report HTTP status. The home route tolerates failed collection calls, shows an inline retry notice, and leaves the rest of the homepage available.
+- Updated the deployment/environment documentation and this report to reflect the live service state and required CA configuration.
+
+### Verification actually executed
+
+- Backend `npm test`: **12/12 passed** using a disposable PGlite directory under the OS temp directory.
+- JavaScript syntax checks: **27 source/test files passed**.
+- Frontend production build: **passed** in a disposable copy using the supplied Render API origin; generated runtime config and API CSP origin matched.
+- Browser check of the local frontend with unavailable/forbidden API calls: homepage content, empty collection states, retry notice, and footer rendered instead of the full-page error boundary.
+- Live production checks were read-only and confirm the current backend database failure; they do not prove that the private database is reachable or that checkout/auth/admin writes work in production.
+
+### Required before production is healthy
+
+1. In the intended Supabase project, verify the connection host and retrieve the provider's current trusted CA certificate. Confirm the target database and backup before making any database change.
+2. Upload that certificate as a Render Secret File and set `PGSSLROOTCERT` to `/etc/secrets/<uploaded-file-name>`. Ensure the Render `DATABASE_URL` still targets the intended database and TLS remains enabled.
+3. Redeploy the backend and inspect sanitized logs for the database host/error code. Confirm `/api/health` returns HTTP 200 and product/category GETs return expected data.
+4. Rebuild/redeploy the frontend so it includes the resilience changes, then verify the storefront in a browser. Run authenticated and write-workflow smoke tests only with an explicitly authorized test account and disposable test data; do not create an unwanted production order.
+5. Do not run migrations unless the target database and restorable backup are confirmed and the migration effects have been reviewed.

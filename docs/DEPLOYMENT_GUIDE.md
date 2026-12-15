@@ -1,6 +1,6 @@
 # Deployment guide
 
-**Deployment status: not completed.** The files below describe the configured deployment approach; no live Supabase migration, Render deployment, or Vercel deployment is claimed.
+**Deployment status: existing Render and Vercel services are live but currently degraded.** This guide does not claim that the repair changes in the current branch have been deployed. No live Supabase migration or database write has been performed.
 
 ## Local setup is not production deployment
 
@@ -14,12 +14,18 @@ For local development, use `START.bat` or the instructions in [INSTALLATION_GUID
 
 There is **no Vercel API proxy or rewrite** configured. The browser calls the Render API origin directly. Configure the Render `FRONTEND_ORIGIN` to the exact HTTPS Vercel site origin (comma-separated only for additional explicitly trusted origins); the API enforces this CORS allowlist in production. Set `ZYLO_API_BASE_URL` in Vercel, not in source files.
 
+## Current production incident — 2026-12-15
+
+Read-only checks against the supplied deployment URLs found the frontend build uses the expected Render API origin and the Render API accepts a CORS preflight from the exact Vercel origin. However, `/api/health` returns HTTP 503 (`Database unavailable`), and public catalog GETs return HTTP 500. The reported `SELF_SIGNED_CERT_IN_CHAIN` is consistent with PostgreSQL TLS chain validation failing: the health endpoint executes `SELECT 1`, and the backend uses `pg` with certificate verification enabled. No literal database hostname is available from the public responses; after deploying the diagnostic logging change, Render logs will report the database host (never the URL credentials) with the TLS error code.
+
+Do not disable certificate verification. Obtain the PostgreSQL provider's CA certificate from the intended database project's trusted connection/SSL settings, upload it to the Render service under **Environment → Secret Files**, and set `PGSSLROOTCERT` to `/etc/secrets/<uploaded-file-name>`. The application validates that file as a CA certificate and continues to require TLS verification. Verify the certificate source and project before applying it. If the provider's certificate is already publicly trusted, do not set `PGSSLROOTCERT`; instead check the actual `DATABASE_URL` host and the provider's current TLS configuration.
+
 ## Production rollout sequence
 
 Only proceed with owner authorization and after confirming the intended Supabase project and a restorable backup.
 
 1. In Supabase, select the intended PostgreSQL project, verify the application database role and backup, and retain connection credentials privately.
-2. Create/import the Render Blueprint from the repository root using `render.yaml`. Set private `DATABASE_URL` and exact HTTPS `FRONTEND_ORIGIN`. Render generates `JWT_SECRET`. Configure optional `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` only if admins need persistent product-image uploads.
+2. Create/import the Render Blueprint from the repository root using `render.yaml`. Set private `DATABASE_URL` and exact HTTPS `FRONTEND_ORIGIN`. Render generates `JWT_SECRET`. Configure optional `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` only if admins need persistent product-image uploads. If the PostgreSQL provider requires a custom CA, obtain its trusted CA certificate from the provider, upload it to the Render service as a secret file, then set `PGSSLROOTCERT` to that file's absolute path. The backend validates the certificate and always keeps TLS verification enabled; never disable verification to work around a certificate error.
 3. Review the existing schema and migration effects. From the Render service shell, run the explicit migration command only after target and backup verification:
 
    ```sh

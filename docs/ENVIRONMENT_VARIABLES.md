@@ -10,6 +10,7 @@ Configure backend values in the ignored `backend/.env` for local work, or in the
 | `TRUST_PROXY` | Backend | Non-negative integer proxy-hop count. Local default is `0`; the Render Blueprint sets `1` for the configured proxy topology. |
 | `FRONTEND_ORIGIN` | Backend | Exact browser frontend origin(s); comma-separated only for explicitly trusted origins. Local template default is `http://localhost:3000`; production requires HTTPS origin(s) without paths. |
 | `DATABASE_URL` | Backend | PostgreSQL connection URL consumed by `pg`. Leave blank locally to use PGlite; required in production. Keep private and use the database provider's TLS-enabled connection configuration. |
+| `PGSSLROOTCERT` | Backend | Optional absolute path to a trusted PEM-encoded PostgreSQL CA certificate file. Use the CA certificate provided by the database provider when the platform's default trust store does not trust the database chain. TLS certificate verification remains enabled. |
 | `PGLITE_DIR` | Backend local mode | Local embedded database directory; template uses `./.data`. Do not use for production. The directory is ignored. |
 | `ADMIN_EMAIL` | Backend launch/setup or admin provisioning | Local first-run admin email or account identifier for the separate provisioning command. Treat as private operational data. |
 | `ADMIN_PASSWORD` | Backend launch/setup or admin provisioning | Local first-run password or temporary provisioning secret. Keep private; remove the production value after provisioning. The dedicated `provision-admin` command requires 14–72 UTF-8 bytes. |

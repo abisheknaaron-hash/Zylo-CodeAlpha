@@ -2,6 +2,7 @@ require('dotenv').config();
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const postgresSsl = require('./postgres-ssl');
 
 const migrationDir = path.join(__dirname, 'database');
 let query;
@@ -34,27 +35,46 @@ if (process.env.DATABASE_URL) {
     }
   }
   connectionUrl.searchParams.delete('sslmode');
+  const databaseHost = connectionUrl.hostname;
+  const logDatabaseError = error => {
+    console.error(`PostgreSQL request failed host=${databaseHost} code=${error.code || 'unknown'}`);
+  };
   const pool = new Pool({
     connectionString: connectionUrl.toString(),
-    ssl: { rejectUnauthorized: true },
+    ssl: postgresSsl(),
     max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000
   });
-  pool.on('error', error => console.error('Unexpected PostgreSQL pool error', error.code || 'unknown'));
-  query = async (sql, params) => (await pool.query(sql, params)).rows;
-  tx = async fn => {
-    const client = await pool.connect();
+  pool.on('error', logDatabaseError);
+  query = async (sql, params) => {
     try {
+      return (await pool.query(sql, params)).rows;
+    } catch (error) {
+      logDatabaseError(error);
+      throw error;
+    }
+  };
+  tx = async fn => {
+    let client;
+    try {
+      client = await pool.connect();
       await client.query('begin');
       const result = await fn(async (sql, params) => (await client.query(sql, params)).rows);
       await client.query('commit');
       return result;
     } catch (error) {
-      await client.query('rollback');
+      logDatabaseError(error);
+      if (client) {
+        try {
+          await client.query('rollback');
+        } catch {
+          // Preserve the original transaction error.
+        }
+      }
       throw error;
     } finally {
-      client.release();
+      client?.release();
     }
   };
   migrate = async () => {
