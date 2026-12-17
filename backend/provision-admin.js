@@ -1,4 +1,20 @@
 require('./config/env');
+const EXPECTED_DATABASE_HOST = 'aws-1-ap-southeast-1.pooler.supabase.com';
+if (process.env.NODE_ENV !== 'production') {
+  throw Error('Admin provisioning requires NODE_ENV=production.');
+}
+if (!process.env.DATABASE_URL) {
+  throw Error('Admin provisioning requires DATABASE_URL.');
+}
+let configuredDatabaseHost;
+try {
+  configuredDatabaseHost = new URL(process.env.DATABASE_URL).hostname.toLowerCase();
+} catch {
+  throw Error('DATABASE_URL is invalid.');
+}
+if (configuredDatabaseHost !== EXPECTED_DATABASE_HOST) {
+  throw Error('Admin provisioning is restricted to the configured production database host.');
+}
 const bcrypt = require('bcryptjs');
 const db = require('./db');
 
@@ -14,7 +30,11 @@ async function provisionAdmin() {
   }
   const passwordHash = await bcrypt.hash(password, 12);
   return db.tx(async run => {
-    const [existing] = await run('select id,role from users where email=$1 for update', [email]);
+    const matches = await run('select id,role from users where lower(email)=lower($1) for update', [email]);
+    if (matches.length > 1) {
+      throw Error('Multiple accounts match that email; provisioning was stopped.');
+    }
+    const existing = matches[0];
     if (existing && existing.role !== 'admin') {
       throw Error('That email belongs to a non-admin account; choose a separate admin email.');
     }

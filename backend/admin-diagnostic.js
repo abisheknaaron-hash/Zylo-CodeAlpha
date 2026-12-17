@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 
 const ROUTE = '/api/internal/admin-account-diagnostic';
@@ -7,9 +8,6 @@ const MAX_WINDOW_MS = 15 * 60 * 1000;
 const EMAIL = /^\S+@\S+\.\S+$/;
 const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const SUPABASE_POOLER_USERNAME = /^postgres\.[A-Za-z0-9_-]+$/;
-const UUID_DEFAULT = /(?:gen_random_uuid|uuid_generate_v[1-8]|uuidv[47])\s*\(/i;
-const CURRENT_TIMESTAMP_DEFAULT = /(?:now\s*\(\)|current_timestamp|transaction_timestamp\s*\(\)|statement_timestamp\s*\(\)|clock_timestamp\s*\(\))/i;
-
 function hasCompleteConfiguration(env, registeredAt) {
   const expiresAt = typeof env.ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT === 'string'
     ? Date.parse(env.ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT)
@@ -21,9 +19,10 @@ function hasCompleteConfiguration(env, registeredAt) {
     Buffer.byteLength(env.ZYLO_ADMIN_DIAGNOSTIC_TOKEN, 'utf8') <= 256 &&
     /^[A-Za-z0-9_-]+$/.test(env.ZYLO_ADMIN_DIAGNOSTIC_TOKEN) &&
     typeof env.JWT_SECRET === 'string' && env.ZYLO_ADMIN_DIAGNOSTIC_TOKEN !== env.JWT_SECRET &&
-    typeof env.ZYLO_ADMIN_DIAGNOSTIC_EMAIL === 'string' &&
-    env.ZYLO_ADMIN_DIAGNOSTIC_EMAIL.trim().length <= 254 &&
-    EMAIL.test(env.ZYLO_ADMIN_DIAGNOSTIC_EMAIL.trim()) &&
+    typeof env.ADMIN_EMAIL === 'string' &&
+    env.ADMIN_EMAIL.trim().length <= 254 &&
+    EMAIL.test(env.ADMIN_EMAIL.trim()) &&
+    typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length > 0 &&
     typeof env.ZYLO_ADMIN_DIAGNOSTIC_DB_USERNAME === 'string' &&
     SUPABASE_POOLER_USERNAME.test(env.ZYLO_ADMIN_DIAGNOSTIC_DB_USERNAME) &&
     typeof env.ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT === 'string' &&
@@ -52,50 +51,13 @@ function suppliedTokenMatches(expected, supplied) {
   return crypto.timingSafeEqual(expectedDigest, suppliedDigest);
 }
 
-function parseBooleanDefault(value) {
-  return typeof value === 'string' && value
-    .replace(/[()]/g, '')
-    .replace(/::(?:pg_catalog\.)?boolean/ig, '')
-    .replace(/'/g, '')
-    .trim()
-    .toLowerCase() === 'true';
-}
-
-function schemaDefaults(rows) {
-  const columns = new Map(rows.map(row => [row.column_name, row]));
-  const id = columns.get('id');
-  const active = columns.get('is_active');
-  const created = columns.get('created_at');
-  const updated = columns.get('updated_at');
-  if (!id || !active || !created || !updated || id.data_type !== 'uuid' || active.data_type !== 'boolean' ||
-      !String(created.data_type).startsWith('timestamp') || !String(updated.data_type).startsWith('timestamp')) {
-    throw Error('Invalid diagnostic schema');
-  }
-  return {
-    uuidGenerationDefault: typeof id.column_default === 'string' && UUID_DEFAULT.test(id.column_default),
-    isActiveDefaultsTrue: parseBooleanDefault(active.column_default),
-    createdAtTimestampDefault: typeof created.column_default === 'string' && CURRENT_TIMESTAMP_DEFAULT.test(created.column_default),
-    updatedAtTimestampDefault: typeof updated.column_default === 'string' && CURRENT_TIMESTAMP_DEFAULT.test(updated.column_default)
-  };
-}
-
-function accountType(row) {
-  if (!row || !Number.isInteger(Number(row.match_count)) || Number(row.match_count) < 0) {
-    throw Error('Invalid diagnostic account result');
-  }
-  if (Number(row.match_count) > 1) throw Error('Ambiguous diagnostic account result');
-  if (Number(row.match_count) === 0 && row.has_admin === false && row.has_customer === false) return 'no account';
-  if (Number(row.match_count) === 1 && row.has_admin === true && row.has_customer === false) return 'admin';
-  if (Number(row.match_count) === 1 && row.has_admin === false && row.has_customer === true) return 'customer';
-  throw Error('Invalid diagnostic account result');
-}
-
 function registerAdminDiagnostic(app, { db, env = process.env, logger = console, now = Date.now } = {}) {
   const registeredAt = now();
   if (!db || typeof db.readOnly !== 'function' || !hasCompleteConfiguration(env, registeredAt)) return false;
 
   const token = env.ZYLO_ADMIN_DIAGNOSTIC_TOKEN;
-  const targetEmail = env.ZYLO_ADMIN_DIAGNOSTIC_EMAIL.trim().toLowerCase();
+  const targetEmail = env.ADMIN_EMAIL.trim().toLowerCase();
+  const configuredPassword = env.ADMIN_PASSWORD;
   const expiresAt = Date.parse(env.ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT);
   const expectedUsername = env.ZYLO_ADMIN_DIAGNOSTIC_DB_USERNAME;
   const limiter = rateLimit({
@@ -121,15 +83,27 @@ function registerAdminDiagnostic(app, { db, env = process.env, logger = console,
 
     try {
       const result = await db.readOnly(async run => {
-        const [account] = await run(`select count(*)::int match_count,
-          coalesce(bool_or(role='admin'),false) has_admin,
-          coalesce(bool_or(role='customer'),false) has_customer
-          from public.users where lower(email)=lower($1)`, [targetEmail]);
-        const columns = await run(`select column_name,data_type,column_default
-          from information_schema.columns
-          where table_schema='public' and table_name='users' and column_name=any($1::text[])`,
-        [['id', 'is_active', 'created_at', 'updated_at']]);
-        return { accountType: accountType(account), defaults: schemaDefaults(columns) };
+        const [account] = await run(`with matches as (
+          select role,is_active,password_hash from public.users where lower(email)=lower($1)
+        )
+        select count(*)::int match_count,
+          case when count(*)=1 then bool_and(role='admin') else false end has_admin,
+          case when count(*)=1 then bool_and(is_active) else false end is_active,
+          case when count(*)=1 then min(password_hash) else null end password_hash
+          from matches`, [targetEmail]);
+        if (!account || !Number.isInteger(Number(account.match_count)) || Number(account.match_count) < 0) {
+          throw Error('Invalid diagnostic account result');
+        }
+        const uniqueMatch = Number(account.match_count) === 1;
+        const passwordMatches = uniqueMatch && typeof account.password_hash === 'string'
+          ? await bcrypt.compare(configuredPassword, account.password_hash)
+          : false;
+        return {
+          matchCount: Number(account.match_count),
+          hasAdminRole: uniqueMatch && account.has_admin === true,
+          isActive: uniqueMatch && account.is_active === true,
+          passwordMatches
+        };
       });
       return res.status(200).json({ success: true, data: result });
     } catch (error) {
@@ -141,4 +115,4 @@ function registerAdminDiagnostic(app, { db, env = process.env, logger = console,
   return true;
 }
 
-module.exports = { registerAdminDiagnostic, ROUTE, EXPECTED_DATABASE_HOST, databaseTargetMatches, schemaDefaults, accountType };
+module.exports = { registerAdminDiagnostic, ROUTE, EXPECTED_DATABASE_HOST, databaseTargetMatches };

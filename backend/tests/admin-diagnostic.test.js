@@ -1,11 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
+const bcrypt = require('bcryptjs');
 const { registerAdminDiagnostic, ROUTE, EXPECTED_DATABASE_HOST } = require('../admin-diagnostic');
 const createReadOnlyRunner = require('../db-read-only');
 
 const token = 'test-only-diagnostic-token-that-is-not-a-secret-0123456789';
 const email = 'proposed-admin@local-test.invalid';
+const password = 'test-only-admin-password';
+const passwordHash = bcrypt.hashSync(password, 4);
 const poolerUsername = 'postgres.zylo-production-ref';
 
 function settings(overrides = {}) {
@@ -14,23 +17,15 @@ function settings(overrides = {}) {
     DATABASE_URL: `postgresql://${encodeURIComponent(poolerUsername)}@${EXPECTED_DATABASE_HOST}/testdb`,
     JWT_SECRET: 'separate-test-jwt-secret-not-used-as-diagnostic-token',
     ZYLO_ADMIN_DIAGNOSTIC_TOKEN: token,
-    ZYLO_ADMIN_DIAGNOSTIC_EMAIL: email,
+    ADMIN_EMAIL: email,
+    ADMIN_PASSWORD: password,
     ZYLO_ADMIN_DIAGNOSTIC_DB_USERNAME: poolerUsername,
     ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
     ...overrides
   };
 }
 
-function defaultRows() {
-  return [
-    { column_name: 'id', data_type: 'uuid', column_default: 'gen_random_uuid()' },
-    { column_name: 'is_active', data_type: 'boolean', column_default: 'true' },
-    { column_name: 'created_at', data_type: 'timestamp with time zone', column_default: 'now()' },
-    { column_name: 'updated_at', data_type: 'timestamp with time zone', column_default: 'CURRENT_TIMESTAMP' }
-  ];
-}
-
-function makeDb({ role = null, matchCount = role ? 1 : 0, columns = defaultRows(), failWith = null } = {}) {
+function makeDb({ role = null, matchCount = role ? 1 : 0, isActive = true, hash = passwordHash, failWith = null } = {}) {
   const calls = [];
   return {
     calls,
@@ -41,10 +36,11 @@ function makeDb({ role = null, matchCount = role ? 1 : 0, columns = defaultRows(
         return [{
           match_count: matchCount,
           has_admin: role === 'admin',
-          has_customer: role === 'customer'
+          is_active: isActive,
+          password_hash: matchCount === 1 ? hash : null
         }];
       }
-      return columns;
+      throw Error('Unexpected diagnostic query');
     })
   };
 }
@@ -77,6 +73,17 @@ test('diagnostic route is disabled when any required environment setting is miss
   assert.equal((await app.call()).status, 404);
 });
 
+test('diagnostic route is disabled if existing admin credentials are missing', async t => {
+  for (const key of ['ADMIN_EMAIL', 'ADMIN_PASSWORD']) {
+    const env = settings();
+    delete env[key];
+    const app = await makeServer({ env });
+    t.after(() => new Promise(resolve => app.server.close(resolve)));
+    assert.equal(app.registered, false);
+    assert.equal((await app.call()).status, 404);
+  }
+});
+
 test('diagnostic route is disabled if its token reuses JWT_SECRET', async t => {
   const shared = 'same-test-value-for-both-secrets-not-allowed-123456';
   const env = settings({ JWT_SECRET: shared, ZYLO_ADMIN_DIAGNOSTIC_TOKEN: shared });
@@ -93,6 +100,20 @@ test('invalid diagnostic token is rejected without a database query', async t =>
   const response = await app.call({ 'x-zylo-admin-diagnostic-token': 'invalid-token' });
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), { success: false, message: 'Diagnostic unavailable' });
+  assert.equal(db.calls.length, 0);
+});
+
+test('missing diagnostic token is rejected without querying or returning sensitive information', async t => {
+  const db = makeDb();
+  const app = await makeServer({ db });
+  t.after(() => new Promise(resolve => app.server.close(resolve)));
+  const response = await app.call();
+  const body = await response.text();
+  assert.equal(response.status, 401);
+  assert.deepEqual(JSON.parse(body), { success: false, message: 'Diagnostic unavailable' });
+  for (const sensitiveValue of [email, password, passwordHash, token]) {
+    assert.equal(body.includes(sensitiveValue), false);
+  }
   assert.equal(db.calls.length, 0);
 });
 
@@ -175,57 +196,53 @@ test('invalid project identity is rejected without exposing connection details',
   assert.equal(db.calls.length, 0);
 });
 
-test('classification uses configured email only and returns sanitized booleans', async t => {
-  for (const [role, expected] of [[null, 'no account'], ['admin', 'admin'], ['customer', 'customer']]) {
-    const db = makeDb({ role });
+test('diagnostic uses configured email and password only and returns four safe fields', async t => {
+  for (const [role, matchCount, isActive, expectedAdmin, expectedActive, expectedPassword] of [
+    [null, 0, false, false, false, false],
+    ['admin', 1, true, true, true, true],
+    ['customer', 1, true, false, true, true],
+    ['admin', 1, false, true, false, true],
+    ['admin', 1, true, true, true, false]
+  ]) {
+    const db = makeDb({ role, matchCount, isActive, hash: expectedPassword ? passwordHash : bcrypt.hashSync('different-test-password', 4) });
     const app = await makeServer({ db });
     t.after(() => new Promise(resolve => app.server.close(resolve)));
     const response = await app.call(
       { 'x-zylo-admin-diagnostic-token': token },
-      { email: 'attacker-chosen@elsewhere.invalid' }
+      { email: 'attacker-chosen@elsewhere.invalid', password: 'attacker-chosen-password' }
     );
     assert.equal(response.status, 200);
     const payload = await response.json();
-    assert.equal(payload.data.accountType, expected);
-    assert.deepEqual(payload.data.defaults, {
-      uuidGenerationDefault: true,
-      isActiveDefaultsTrue: true,
-      createdAtTimestampDefault: true,
-      updatedAtTimestampDefault: true
+    assert.deepEqual(payload.data, {
+      matchCount,
+      hasAdminRole: expectedAdmin,
+      isActive: expectedActive,
+      passwordMatches: expectedPassword
     });
-    assert.ok(Object.values(payload.data.defaults).every(value => typeof value === 'boolean'));
+    assert.deepEqual(Object.keys(payload.data).sort(), ['hasAdminRole', 'isActive', 'matchCount', 'passwordMatches']);
     assert.equal(JSON.stringify(payload).includes(email), false);
     assert.equal(JSON.stringify(payload).includes(token), false);
-    assert.equal(db.calls.length, 2);
+    assert.equal(JSON.stringify(payload).includes(password), false);
+    assert.equal(JSON.stringify(payload).includes(passwordHash), false);
+    assert.equal(db.calls.length, 1);
     assert.match(db.calls[0].sql, /where lower\(email\)=lower\(\$1\)/i);
     assert.deepEqual(db.calls[0].params, [email]);
-    assert.deepEqual(db.calls[1].params, [['id', 'is_active', 'created_at', 'updated_at']]);
-    assert.ok(db.calls.every(call => /^\s*select\b/i.test(call.sql)));
+    assert.match(db.calls[0].sql, /^\s*with\s+matches\s+as\s*\(\s*select\b/i);
+    assert.doesNotMatch(db.calls[0].sql, /\b(insert|update|delete|merge|alter|drop|truncate)\b/i);
   }
 });
 
-test('multiple case-insensitive account matches fail closed without returning records', async t => {
+test('multiple case-insensitive account matches report only the count and fail closed on account checks', async t => {
   const db = makeDb({ role: 'admin', matchCount: 2 });
   const logs = [];
   const app = await makeServer({ db, logger: { error: message => logs.push(message) } });
   t.after(() => new Promise(resolve => app.server.close(resolve)));
   const response = await app.call({ 'x-zylo-admin-diagnostic-token': token });
-  assert.equal(response.status, 503);
-  const text = JSON.stringify(await response.json());
-  assert.deepEqual(JSON.parse(text), { success: false, message: 'Diagnostic unavailable' });
-  assert.equal(text.includes(email), false);
-  assert.deepEqual(logs, ['Admin diagnostic failed code=unknown']);
-});
-
-test('schema defaults that do not meet the expected values are reported as false booleans', async t => {
-  const columns = defaultRows().map(row => row.column_name === 'is_active' ? { ...row, column_default: 'false' } : row);
-  const app = await makeServer({ db: makeDb({ columns }) });
-  t.after(() => new Promise(resolve => app.server.close(resolve)));
-  const response = await app.call({ 'x-zylo-admin-diagnostic-token': token });
   assert.equal(response.status, 200);
-  const data = (await response.json()).data;
-  assert.equal(data.defaults.isActiveDefaultsTrue, false);
-  assert.ok(Object.values(data.defaults).every(value => typeof value === 'boolean'));
+  const text = JSON.stringify(await response.json());
+  assert.deepEqual(JSON.parse(text).data, { matchCount: 2, hasAdminRole: false, isActive: false, passwordMatches: false });
+  assert.equal(text.includes(email), false);
+  assert.deepEqual(logs, []);
 });
 
 test('sensitive database failures return generic output and sanitized logs', async t => {
