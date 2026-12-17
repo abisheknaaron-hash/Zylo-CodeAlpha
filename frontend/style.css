@@ -570,8 +570,8 @@ label { color: var(--ink-soft); }
 .auth-forgot { align-self: flex-end; color: var(--accent-dark); font-size: 12px; }
 .password-toggle { align-self: flex-start; margin-top: -12px; border: 0; padding: 0; background: transparent; color: var(--accent-dark); font-size: 12px; text-decoration: underline; cursor: pointer; }
 @media (min-width: 701px) {
-  body:has(.auth-shell) main { display: flex; flex-direction: column; height: calc(100vh - 113px); height: calc(100svh - 113px); min-height: 0; padding-block: 0; }
-  .auth-shell { flex: 1; min-height: 0; }
+  body:has(.auth-shell) main { display: flex; flex-direction: column; min-height: calc(100svh - 113px); padding-block: 0; }
+  .auth-shell { flex: 1 0 auto; min-height: 0; }
 }
 .account-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; }
 .account-nav { display: flex; flex-direction: column; padding: 12px; border: 1px solid var(--line); background: white; }
