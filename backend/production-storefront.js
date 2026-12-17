@@ -182,6 +182,61 @@ module.exports = (app,{h,fail,auth,db,str}) => {
     return {name,price,stock,category,description,imageUrl,featured:Boolean(b.is_featured??b.isFeatured),active:b.is_active??b.isActive??true};
   };
   const slugFor=(name,suffix)=>`${name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,175)||'product'}-${suffix}`;
+  app.post('/api/admin/products/batch',auth('admin'),h(async q=>{
+    const body=q.body;
+    if(!body||typeof body!=='object'||Array.isArray(body)||JSON.stringify(Object.keys(body).sort())!==JSON.stringify(['expected_baseline','expected_product_count','products'])||
+      body.expected_product_count!==4||!Array.isArray(body.expected_baseline)||body.expected_baseline.length!==4||!Array.isArray(body.products)||body.products.length<1||body.products.length>26)fail(400,'Provide the four-product baseline and between 1 and 26 products');
+    const baselineFields=['category_id','description','id','image_url','is_active','is_featured','name','price','slug','stock'];
+    for(const [index,item] of body.expected_baseline.entries()){
+      if(!item||typeof item!=='object'||Array.isArray(item)||JSON.stringify(Object.keys(item).sort())!==JSON.stringify(baselineFields)||!UUID.test(String(item.id||'')))fail(400,`Baseline product ${index+1} is invalid`);
+    }
+    const proposedNames=new Set();
+    const products=body.products.map((item,index)=>{
+      const fields=['category_id','description','image_url','is_active','is_featured','name','price','stock'];
+      if(!item||typeof item!=='object'||Array.isArray(item)||JSON.stringify(Object.keys(item).sort())!==JSON.stringify(fields))fail(400,`Product ${index+1} has invalid fields`);
+      if(typeof item.name!=='string'||!item.name.trim()||item.name.length>200)fail(400,`Product ${index+1} has an invalid name`);
+      const name=item.name.trim(),normalisedName=name.toLowerCase();
+      if(proposedNames.has(normalisedName))fail(409,'The batch contains duplicate product names');
+      proposedNames.add(normalisedName);
+      if(typeof item.description!=='string'||!item.description.trim()||item.description.length>10000)fail(400,`Product ${index+1} has an invalid description`);
+      if(typeof item.is_featured!=='boolean'||item.is_active!==true)fail(400,`Product ${index+1} has invalid publication flags`);
+      if(typeof item.price!=='number'||!Number.isFinite(item.price)||typeof item.stock!=='number'||!Number.isInteger(item.stock))fail(400,`Product ${index+1} has invalid price or stock`);
+      if(typeof item.image_url!=='string'||!item.image_url.trim()||(!item.image_url.startsWith('/img/')&&!/^https:\/\//i.test(item.image_url)))fail(400,`Product ${index+1} has an invalid image URL`);
+      const product=productInput(item);
+      if(!product.category||!product.imageUrl)fail(400,`Product ${index+1} requires a category and image`);
+      if(!Number.isFinite(Number(item.price))||Number(item.price)<=0||product.price<=0)fail(400,`Product ${index+1} has an invalid price`);
+      return {...product,name,normalisedName};
+    });
+
+    return db.tx(async run=>{
+      // Serialize product writers while checking names, so concurrent batches cannot race the duplicate check.
+      await run('lock table products in share row exclusive mode');
+      const currentBaseline=await run(`select id,category_id,name,slug,description,price,image_url,stock,is_active,is_featured from products order by id`);
+      const expectedBaseline=new Map(body.expected_baseline.map(item=>[item.id,item]));
+      if(currentBaseline.length!==body.expected_product_count||expectedBaseline.size!==body.expected_product_count)fail(409,'The protected product baseline changed');
+      for(const row of currentBaseline){
+        const expected=expectedBaseline.get(row.id);
+        const actual={id:String(row.id),category_id:row.category_id,name:row.name,slug:row.slug,description:row.description??null,
+          price:Number(row.price).toFixed(2),image_url:row.image_url??null,stock:Number(row.stock),is_active:Boolean(row.is_active),is_featured:Boolean(row.is_featured)};
+        const protectedRow=expected&&{id:String(expected.id),category_id:expected.category_id,name:expected.name,slug:expected.slug,description:expected.description??null,
+          price:Number(expected.price).toFixed(2),image_url:expected.image_url??null,stock:Number(expected.stock),is_active:Boolean(expected.is_active),is_featured:Boolean(expected.is_featured)};
+        if(!expected||JSON.stringify(actual)!==JSON.stringify(protectedRow))fail(409,'The protected product baseline changed');
+      }
+      const names=products.map(product=>product.normalisedName);
+      const existing=await run('select lower(name) name from products where lower(name)=any($1::text[])',[names]);
+      if(existing.length)fail(409,'A product name already exists');
+      const categoryIds=[...new Set(products.map(product=>product.category))];
+      const activeCategories=await run('select id from categories where id=any($1::uuid[]) and is_active=true',[categoryIds]);
+      if(activeCategories.length!==categoryIds.length)fail(400,'A product category is missing or inactive');
+      const inserted=[];
+      for(const product of products){
+        const [row]=await run(`insert into products(category_id,name,slug,description,price,image_url,stock,is_active,is_featured)
+          values($1,$2,$3,$4,$5,$6,$7,true,$8) returning *`,[product.category,product.name,slugFor(product.name,crypto.randomUUID().slice(0,8)),product.description,money(product.price),product.imageUrl,product.stock,product.featured]);
+        inserted.push(productRow({...row,category:null}));
+      }
+      return inserted;
+    });
+  }));
   app.post('/api/products',auth('admin'),h(async q=>{
     const p=productInput(q.body);
     if(p.category&&(await db.query('select 1 from categories where id=$1 and is_active=true',[p.category])).length===0)fail(400,'Choose a valid category');

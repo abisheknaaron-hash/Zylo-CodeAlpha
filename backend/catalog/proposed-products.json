@@ -1,0 +1,262 @@
+[
+  {
+    "name": "Compact Bluetooth Speaker",
+    "category_id": "11111111-1111-4111-8111-111111111111",
+    "description": "A compact portable speaker with a fabric grille and simple controls for everyday listening at home or outdoors.",
+    "price": 1899,
+    "stock": 24,
+    "image_url": "/img/bluetooth-speaker.webp",
+    "is_featured": true,
+    "is_active": true
+  },
+  {
+    "name": "Mechanical Keyboard",
+    "category_id": "11111111-1111-4111-8111-111111111111",
+    "description": "A full-size mechanical keyboard with tactile keys and a durable layout for daily desk work.",
+    "price": 3499,
+    "stock": 16,
+    "image_url": "/img/mechanical-keyboard.webp",
+    "is_featured": true,
+    "is_active": true
+  },
+  {
+    "name": "Slim Portable Power Bank",
+    "category_id": "11111111-1111-4111-8111-111111111111",
+    "description": "A pocketable rechargeable power bank with a clear battery indicator for keeping a phone topped up while travelling.",
+    "price": 1299,
+    "stock": 30,
+    "image_url": "/img/power-bank.webp",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "True Wireless Earbuds",
+    "category_id": "11111111-1111-4111-8111-111111111111",
+    "description": "Lightweight in-ear wireless earbuds with a pocket charging case for calls, commutes and everyday audio.",
+    "price": 2199,
+    "stock": 20,
+    "image_url": "/img/wireless-earbuds.webp",
+    "is_featured": true,
+    "is_active": true
+  },
+  {
+    "name": "Ergonomic Wireless Mouse",
+    "category_id": "11111111-1111-4111-8111-111111111111",
+    "description": "A smooth wireless mouse with a contoured shape and scroll wheel for comfortable everyday computer use.",
+    "price": 899,
+    "stock": 35,
+    "image_url": "https://images.unsplash.com/photo-1707592691247-5c3a1c7ba0e3?auto=format&fit=crop&w=900&q=85",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "Cordless Computer Mouse",
+    "category_id": "11111111-1111-4111-8111-111111111111",
+    "description": "A compact cordless mouse with a responsive scroll wheel for a tidy home or office workspace.",
+    "price": 749,
+    "stock": 28,
+    "image_url": "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=900&q=85",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "Wireless Charging Pad",
+    "category_id": "11111111-1111-4111-8111-111111111111",
+    "description": "A slim wireless charging pad for compatible phones, designed to keep a bedside table or desk uncluttered.",
+    "price": 1199,
+    "stock": 22,
+    "image_url": "https://images.unsplash.com/photo-1631037561126-0782ab7e666e?auto=format&fit=crop&w=900&q=85",
+    "is_featured": true,
+    "is_active": true
+  },
+  {
+    "name": "Wireless Desk Accessory Set",
+    "category_id": "11111111-1111-4111-8111-111111111111",
+    "description": "A coordinated desk set of everyday wireless computer accessories for a simple, cable-light workspace.",
+    "price": 2599,
+    "stock": 12,
+    "image_url": "https://images.unsplash.com/photo-1693279504914-d08266ecbe66?auto=format&fit=crop&w=900&q=85",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "Cotton Crew T-Shirt",
+    "category_id": "22222222-2222-4222-8222-222222222222",
+    "description": "A clean everyday crew-neck tee with a relaxed fit that layers easily through the week.",
+    "price": 599,
+    "stock": 42,
+    "image_url": "/img/cotton-tee.webp",
+    "is_featured": true,
+    "is_active": true
+  },
+  {
+    "name": "Classic Denim Jacket",
+    "category_id": "22222222-2222-4222-8222-222222222222",
+    "description": "A versatile mid-weight denim jacket with a straight silhouette for easy everyday layering.",
+    "price": 2199,
+    "stock": 18,
+    "image_url": "/img/denim-jacket.webp",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "Linen Button Shirt",
+    "category_id": "22222222-2222-4222-8222-222222222222",
+    "description": "A breathable-looking button shirt with a simple collar and an easy shape for warm-weather outfits.",
+    "price": 1499,
+    "stock": 21,
+    "image_url": "/img/linen-shirt.webp",
+    "is_featured": true,
+    "is_active": true
+  },
+  {
+    "name": "Tapered Chino Trousers",
+    "category_id": "22222222-2222-4222-8222-222222222222",
+    "description": "A versatile pair of tapered chinos with a clean finish suited to casual and smart-casual wear.",
+    "price": 1699,
+    "stock": 19,
+    "image_url": "/img/chino-trousers.webp",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "Everyday Pullover Hoodie",
+    "category_id": "22222222-2222-4222-8222-222222222222",
+    "description": "A comfortable pullover hoodie with a simple shape for cool mornings and relaxed weekends.",
+    "price": 1799,
+    "stock": 26,
+    "image_url": "/img/hoodie.webp",
+    "is_featured": true,
+    "is_active": true
+  },
+  {
+    "name": "Canvas Day Backpack",
+    "category_id": "22222222-2222-4222-8222-222222222222",
+    "description": "A practical day backpack with a roomy main compartment for commuting and short trips.",
+    "price": 1599,
+    "stock": 17,
+    "image_url": "/img/canvas-backpack.webp",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "Minimal Bifold Wallet",
+    "category_id": "22222222-2222-4222-8222-222222222222",
+    "description": "A compact bifold wallet with an uncluttered profile and room for daily cards and folded notes.",
+    "price": 899,
+    "stock": 32,
+    "image_url": "/img/leather-wallet.webp",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "Everyday Sunglasses",
+    "category_id": "22222222-2222-4222-8222-222222222222",
+    "description": "Classic dark-frame sunglasses with a versatile shape for daily outdoor wear.",
+    "price": 799,
+    "stock": 25,
+    "image_url": "/img/sunglasses.webp",
+    "is_featured": true,
+    "is_active": true
+  },
+  {
+    "name": "Travel Organizer Pouch",
+    "category_id": "22222222-2222-4222-8222-222222222222",
+    "description": "A zippered organizer pouch for keeping small travel essentials together in a carry-on or daily bag.",
+    "price": 649,
+    "stock": 29,
+    "image_url": "/img/travel-pouch.webp",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "Ceramic Mug Pair",
+    "category_id": "33333333-3333-4333-8333-333333333333",
+    "description": "A pair of simple ceramic mugs with comfortable handles for coffee, tea and daily use.",
+    "price": 699,
+    "stock": 34,
+    "image_url": "/img/ceramic-mug-set.webp",
+    "is_featured": true,
+    "is_active": true
+  },
+  {
+    "name": "Glass Coffee Press",
+    "category_id": "33333333-3333-4333-8333-333333333333",
+    "description": "A tabletop coffee press with a clear carafe and simple plunger for slow morning brews.",
+    "price": 1199,
+    "stock": 15,
+    "image_url": "/img/coffee-press.webp",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "Textured Throw Blanket",
+    "category_id": "33333333-3333-4333-8333-333333333333",
+    "description": "A soft-looking textured throw for adding a comfortable layer to a sofa, reading chair or bed.",
+    "price": 1499,
+    "stock": 13,
+    "image_url": "/img/throw-blanket.webp",
+    "is_featured": true,
+    "is_active": true
+  },
+  {
+    "name": "Minimal Wall Clock",
+    "category_id": "33333333-3333-4333-8333-333333333333",
+    "description": "A quiet, easy-to-read wall clock with a clean face for a kitchen, study or living room.",
+    "price": 1099,
+    "stock": 20,
+    "image_url": "/img/wall-clock.webp",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "Woven Storage Basket",
+    "category_id": "33333333-3333-4333-8333-333333333333",
+    "description": "A rounded woven basket for storing throws, toys or everyday household items within easy reach.",
+    "price": 899,
+    "stock": 18,
+    "image_url": "/img/storage-basket.webp",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "Scented Candle",
+    "category_id": "33333333-3333-4333-8333-333333333333",
+    "description": "A gently scented candle in a dark vessel, suited to a calm evening or quiet reading corner.",
+    "price": 549,
+    "stock": 36,
+    "image_url": "/img/scented-candle.webp",
+    "is_featured": true,
+    "is_active": true
+  },
+  {
+    "name": "Hardcover Daily Journal",
+    "category_id": "33333333-3333-4333-8333-333333333333",
+    "description": "A sturdy hardcover journal for notes, lists and daily reflections at home or on the go.",
+    "price": 499,
+    "stock": 31,
+    "image_url": "/img/hardcover-journal.webp",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "Indoor Ceramic Planter",
+    "category_id": "33333333-3333-4333-8333-333333333333",
+    "description": "A simple ceramic planter for a small indoor plant on a shelf, desk or bright windowsill.",
+    "price": 649,
+    "stock": 23,
+    "image_url": "/img/indoor-planter.webp",
+    "is_featured": false,
+    "is_active": true
+  },
+  {
+    "name": "Clear Everyday Water Bottle",
+    "category_id": "33333333-3333-4333-8333-333333333333",
+    "description": "A clear bottle with a secure screw top for keeping water close during a busy day.",
+    "price": 449,
+    "stock": 40,
+    "image_url": "/img/water-bottle.webp",
+    "is_featured": false,
+    "is_active": true
+  }
+]
