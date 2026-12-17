@@ -15,6 +15,23 @@ try {
 if (configuredDatabaseHost !== EXPECTED_DATABASE_HOST) {
   throw Error('Admin provisioning is restricted to the configured production database host.');
 }
+let expectedProjectRef;
+
+try {
+  const supabaseUrl = new URL(process.env.SUPABASE_URL);
+
+  if (supabaseUrl.protocol !== 'https:') throw Error();
+
+  expectedProjectRef = supabaseUrl.hostname.split('.')[0];
+} catch {
+  throw Error('A valid production SUPABASE_URL is required.');
+}
+
+const expectedDatabaseUsername = `postgres.${expectedProjectRef}`;
+
+if (new URL(process.env.DATABASE_URL).username !== expectedDatabaseUsername) {
+  throw Error('Admin provisioning stopped: database project identity mismatch.');
+}	
 const bcrypt = require('bcryptjs');
 const db = require('./db');
 
