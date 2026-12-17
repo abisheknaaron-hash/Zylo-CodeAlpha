@@ -20,7 +20,6 @@ function settings(overrides = {}) {
     ADMIN_EMAIL: email,
     ADMIN_PASSWORD: password,
     ZYLO_ADMIN_DIAGNOSTIC_DB_USERNAME: poolerUsername,
-    ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
     ...overrides
   };
 }
@@ -64,23 +63,29 @@ async function makeServer({ env = settings(), db = makeDb(), logger = { error() 
   };
 }
 
-test('diagnostic route is disabled when any required environment setting is missing', async t => {
+test('missing diagnostic configuration returns 503 without hiding the route or querying the database', async t => {
   const env = settings();
   delete env.ZYLO_ADMIN_DIAGNOSTIC_TOKEN;
-  const app = await makeServer({ env });
+  const db = makeDb();
+  const app = await makeServer({ env, db });
   t.after(() => new Promise(resolve => app.server.close(resolve)));
-  assert.equal(app.registered, false);
-  assert.equal((await app.call()).status, 404);
+  assert.equal(app.registered, true);
+  const response = await app.call({ 'x-zylo-admin-diagnostic-token': token });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { success: false, message: 'Diagnostic unavailable' });
+  assert.equal(db.calls.length, 0);
 });
 
-test('diagnostic route is disabled if existing admin credentials are missing', async t => {
+test('missing existing admin credentials return 503 without a database query', async t => {
   for (const key of ['ADMIN_EMAIL', 'ADMIN_PASSWORD']) {
     const env = settings();
     delete env[key];
-    const app = await makeServer({ env });
+    const db = makeDb();
+    const app = await makeServer({ env, db });
     t.after(() => new Promise(resolve => app.server.close(resolve)));
-    assert.equal(app.registered, false);
-    assert.equal((await app.call()).status, 404);
+    assert.equal(app.registered, true);
+    assert.equal((await app.call({ 'x-zylo-admin-diagnostic-token': token })).status, 503);
+    assert.equal(db.calls.length, 0);
   }
 });
 
@@ -89,8 +94,8 @@ test('diagnostic route is disabled if its token reuses JWT_SECRET', async t => {
   const env = settings({ JWT_SECRET: shared, ZYLO_ADMIN_DIAGNOSTIC_TOKEN: shared });
   const app = await makeServer({ env });
   t.after(() => new Promise(resolve => app.server.close(resolve)));
-  assert.equal(app.registered, false);
-  assert.equal((await app.call()).status, 404);
+  assert.equal(app.registered, true);
+  assert.equal((await app.call({ 'x-zylo-admin-diagnostic-token': token })).status, 503);
 });
 
 test('invalid diagnostic token is rejected without a database query', async t => {
@@ -117,39 +122,21 @@ test('missing diagnostic token is rejected without querying or returning sensiti
   assert.equal(db.calls.length, 0);
 });
 
-test('expired diagnostic is rejected without a database query', async t => {
+test('diagnostic activation window is fixed at fifteen minutes after startup', async t => {
   const db = makeDb();
-  const app = await makeServer({ env: settings({ ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT: new Date(Date.now() - 1000).toISOString() }), db });
-  t.after(() => new Promise(resolve => app.server.close(resolve)));
-  assert.equal(app.registered, false);
-  assert.equal((await app.call({ 'x-zylo-admin-diagnostic-token': token })).status, 404);
-  assert.equal(db.calls.length, 0);
-});
-
-test('expiry window over fifteen minutes is disabled at registration and cannot activate later', async t => {
-  const db = makeDb();
-  let clock = Date.now();
-  const env = settings({ ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT: new Date(clock + 16 * 60 * 1000).toISOString() });
-  const app = await makeServer({ env, db, now: () => clock });
-  t.after(() => new Promise(resolve => app.server.close(resolve)));
-  assert.equal(app.registered, false);
-  clock += 2 * 60 * 1000;
-  assert.equal((await app.call({ 'x-zylo-admin-diagnostic-token': token })).status, 404);
-  assert.equal(db.calls.length, 0);
-});
-
-test('diagnostic expires after a valid registration window elapses', async t => {
-  const db = makeDb();
-  const registeredAt = Date.now();
-  const expiry = registeredAt + 60 * 1000;
-  let clock = registeredAt;
-  const app = await makeServer({ env: settings({ ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT: new Date(expiry).toISOString() }), db, now: () => clock });
+  const startedAt = Date.now();
+  let clock = startedAt;
+  const app = await makeServer({ db, now: () => clock });
   t.after(() => new Promise(resolve => app.server.close(resolve)));
   assert.equal(app.registered, true);
-  clock = expiry;
+  clock = startedAt + 15 * 60 * 1000 - 1;
+  assert.equal((await app.call({ 'x-zylo-admin-diagnostic-token': token })).status, 200);
+  assert.equal(db.calls.length, 1);
+  clock = startedAt + 15 * 60 * 1000;
   const response = await app.call({ 'x-zylo-admin-diagnostic-token': token });
   assert.equal(response.status, 410);
-  assert.equal(db.calls.length, 0);
+  assert.deepEqual(await response.json(), { success: false, message: 'Diagnostic unavailable' });
+  assert.equal(db.calls.length, 1);
 });
 
 test('unexpected database hostname is rejected before querying', async t => {
@@ -163,13 +150,15 @@ test('unexpected database hostname is rejected before querying', async t => {
   assert.equal(db.calls.length, 0);
 });
 
-test('missing expected project identity configuration disables the route', async t => {
+test('missing expected project identity returns 503 without querying', async t => {
   const env = settings();
   delete env.ZYLO_ADMIN_DIAGNOSTIC_DB_USERNAME;
-  const app = await makeServer({ env });
+  const db = makeDb();
+  const app = await makeServer({ env, db });
   t.after(() => new Promise(resolve => app.server.close(resolve)));
-  assert.equal(app.registered, false);
-  assert.equal((await app.call()).status, 404);
+  assert.equal(app.registered, true);
+  assert.equal((await app.call({ 'x-zylo-admin-diagnostic-token': token })).status, 503);
+  assert.equal(db.calls.length, 0);
 });
 
 test('another Supabase project on the same regional pooler hostname is rejected', async t => {
@@ -191,8 +180,8 @@ test('invalid project identity is rejected without exposing connection details',
   const env = settings({ ZYLO_ADMIN_DIAGNOSTIC_DB_USERNAME: 'unqualified-user' });
   const app = await makeServer({ env, db });
   t.after(() => new Promise(resolve => app.server.close(resolve)));
-  assert.equal(app.registered, false);
-  assert.equal((await app.call()).status, 404);
+  assert.equal(app.registered, true);
+  assert.equal((await app.call({ 'x-zylo-admin-diagnostic-token': token })).status, 503);
   assert.equal(db.calls.length, 0);
 });
 

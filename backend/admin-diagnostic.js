@@ -6,12 +6,8 @@ const ROUTE = '/api/internal/admin-account-diagnostic';
 const EXPECTED_DATABASE_HOST = 'aws-1-ap-southeast-1.pooler.supabase.com';
 const MAX_WINDOW_MS = 15 * 60 * 1000;
 const EMAIL = /^\S+@\S+\.\S+$/;
-const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const SUPABASE_POOLER_USERNAME = /^postgres\.[A-Za-z0-9_-]+$/;
-function hasCompleteConfiguration(env, registeredAt) {
-  const expiresAt = typeof env.ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT === 'string'
-    ? Date.parse(env.ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT)
-    : NaN;
+function hasCompleteConfiguration(env) {
   return env.NODE_ENV === 'production' &&
     typeof env.DATABASE_URL === 'string' && env.DATABASE_URL.length > 0 &&
     typeof env.ZYLO_ADMIN_DIAGNOSTIC_TOKEN === 'string' &&
@@ -24,10 +20,7 @@ function hasCompleteConfiguration(env, registeredAt) {
     EMAIL.test(env.ADMIN_EMAIL.trim()) &&
     typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length > 0 &&
     typeof env.ZYLO_ADMIN_DIAGNOSTIC_DB_USERNAME === 'string' &&
-    SUPABASE_POOLER_USERNAME.test(env.ZYLO_ADMIN_DIAGNOSTIC_DB_USERNAME) &&
-    typeof env.ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT === 'string' &&
-    UTC_TIMESTAMP.test(env.ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT) &&
-    Number.isFinite(expiresAt) && expiresAt > registeredAt && expiresAt - registeredAt <= MAX_WINDOW_MS;
+    SUPABASE_POOLER_USERNAME.test(env.ZYLO_ADMIN_DIAGNOSTIC_DB_USERNAME);
 }
 
 function databaseTargetMatches(connectionString, expectedUsername) {
@@ -52,14 +45,13 @@ function suppliedTokenMatches(expected, supplied) {
 }
 
 function registerAdminDiagnostic(app, { db, env = process.env, logger = console, now = Date.now } = {}) {
-  const registeredAt = now();
-  if (!db || typeof db.readOnly !== 'function' || !hasCompleteConfiguration(env, registeredAt)) return false;
-
-  const token = env.ZYLO_ADMIN_DIAGNOSTIC_TOKEN;
-  const targetEmail = env.ADMIN_EMAIL.trim().toLowerCase();
-  const configuredPassword = env.ADMIN_PASSWORD;
-  const expiresAt = Date.parse(env.ZYLO_ADMIN_DIAGNOSTIC_EXPIRES_AT);
-  const expectedUsername = env.ZYLO_ADMIN_DIAGNOSTIC_DB_USERNAME;
+  const activationDeadline = now() + MAX_WINDOW_MS;
+  const configurationReady = Boolean(db && typeof db.readOnly === 'function' && hasCompleteConfiguration(env));
+  const token = configurationReady ? env.ZYLO_ADMIN_DIAGNOSTIC_TOKEN : null;
+  const targetEmail = configurationReady ? env.ADMIN_EMAIL.trim().toLowerCase() : null;
+  const configuredPassword = configurationReady ? env.ADMIN_PASSWORD : null;
+  const databaseUrl = configurationReady ? env.DATABASE_URL : null;
+  const expectedUsername = configurationReady ? env.ZYLO_ADMIN_DIAGNOSTIC_DB_USERNAME : null;
   const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 5,
@@ -70,14 +62,16 @@ function registerAdminDiagnostic(app, { db, env = process.env, logger = console,
 
   app.post(ROUTE, limiter, async (req, res) => {
     res.set('Cache-Control', 'no-store');
+    if (!configurationReady) {
+      return res.status(503).json({ success: false, message: 'Diagnostic unavailable' });
+    }
     if (!suppliedTokenMatches(token, req.get('x-zylo-admin-diagnostic-token'))) {
       return res.status(401).json({ success: false, message: 'Diagnostic unavailable' });
     }
-    const remaining = expiresAt - now();
-    if (remaining <= 0 || remaining > MAX_WINDOW_MS) {
+    if (now() >= activationDeadline) {
       return res.status(410).json({ success: false, message: 'Diagnostic unavailable' });
     }
-    if (!databaseTargetMatches(env.DATABASE_URL, expectedUsername)) {
+    if (!databaseTargetMatches(databaseUrl, expectedUsername)) {
       return res.status(503).json({ success: false, message: 'Diagnostic unavailable' });
     }
 
