@@ -1,6 +1,7 @@
 node_modules/
 .env*
 !.env.example
+backend/certs/*.crt
 .data/
 frontend/uploads/
 frontend/dist/

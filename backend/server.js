@@ -1,6 +1,7 @@
 const express=require('express'),helmet=require('helmet'),rate=require('express-rate-limit'),bcrypt=require('bcryptjs'),jwt=require('jsonwebtoken'),path=require('path'),crypto=require('crypto'),db=require('./db');
 const SECRET=process.env.JWT_SECRET;
 if(!SECRET||SECRET.length<32)throw Error('Set JWT_SECRET (32+ characters) in backend/.env');
+const productionStorefront=process.env.NODE_ENV==='production';
 const app=express();
 const production=process.env.NODE_ENV==='production';
 const proxyHops=process.env.TRUST_PROXY===undefined?0:Number(process.env.TRUST_PROXY);
@@ -35,12 +36,14 @@ app.use((q,s,n)=>{
   n();
 });
 app.use(helmet({contentSecurityPolicy:{directives:{
-  imgSrc:["'self'",'data:',...(process.env.SUPABASE_URL?[process.env.SUPABASE_URL]:[])],
+  imgSrc:["'self'",'https:','data:',...(process.env.SUPABASE_URL?[process.env.SUPABASE_URL]:[])],
   connectSrc:["'self'",...configuredOrigins]
 }}}),express.json({limit:'20kb'}),express.static(path.join(__dirname,'../frontend')));
-const h=f=>(q,s,n)=>f(q,s).then(d=>s.json({success:true,data:d})).catch(n);
+const h=f=>(q,s,n)=>Promise.resolve().then(()=>f(q,s)).then(d=>s.json({success:true,data:d})).catch(n);
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
-const id=v=>/^\d{1,9}$/.test(v)?+v:fail(400,'Invalid id');
+const id=v=>productionStorefront
+  ? (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v||''))?String(v):fail(400,'Invalid id'))
+  : (/^\d{1,9}$/.test(v)?+v:fail(400,'Invalid id'));
 const str=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=200?v.trim():fail(400,`Enter a valid ${n}`);
 const auth=role=>(q,s,n)=>{try{q.user=jwt.verify((q.headers.authorization||'').slice(7),SECRET)}catch{return s.status(401).json({success:false,message:'Please log in'})}
   if(role&&q.user.role!==role)return s.status(403).json({success:false,message:'Not allowed'});n()};
@@ -52,13 +55,12 @@ app.post('/api/auth/register',h(async q=>{const b=q.body,name=str(b.name,'name')
   const [u]=await db.query('insert into users(name,email,phone,password_hash) values($1,$2,$3,$4) on conflict(email) do nothing returning *',[name,email,phone,await bcrypt.hash(b.password,12)]);
   return u?session(u):fail(409,'Email already registered')}));
 app.post('/api/auth/login',h(async q=>{const [u]=await db.query('select * from users where email=$1',[str(q.body.email,'email').toLowerCase()]);
-  return u&&await bcrypt.compare(String(q.body.password),u.password_hash)?session(u):fail(401,'Wrong email or password')}));
+  return u&&u.is_active!==false&&await bcrypt.compare(String(q.body.password),u.password_hash)?session(u):fail(401,'Wrong email or password')}));
+if(productionStorefront){
+  require('./production-storefront')(app,{h,fail,auth,id,db,str});
+}else{
 app.get('/api/brands',h(()=>db.query('select distinct brand from products order by brand')));
 app.get('/api/categories',h(()=>db.query('select * from categories order by name')));
-app.get('/api/health',async(q,s)=>{
-  try{await db.query('select 1');s.json({success:true,data:{status:'ok',database:'connected'}})}
-  catch(error){console.error('Health check database failure',error.code||'unknown');s.status(503).json({success:false,message:'Database unavailable'})}
-});
 app.get('/api/products',h(async q=>{const {search='',category,sort}=q.query,page=Math.max(1,parseInt(q.query.page)||1);
   const num=(k,d)=>{const n=parseInt(q.query[k],10);return n>=0&&n<=1e9?n:d};
   const order={low:'p.price',high:'p.price desc',new:'p.created_at desc,p.id desc',rated:'p.rating desc,p.review_count desc,p.id',best:'(select coalesce(sum(quantity),0) from order_items where product_id=p.id) desc,p.id'}[sort]||'p.featured desc,p.id';
@@ -104,6 +106,11 @@ require('./media')(app,{h,fail,auth,id,db,str});
 require('./account')(app,{h,fail,auth,id,db,str});
 require('./manage')(app,{h,fail,auth,id,db,str});
 require('./extras')(app,{h,fail,auth,id,db,str});
+}
+app.get('/api/health',async(q,s)=>{
+  try{await db.query('select 1');s.json({success:true,data:{status:'ok',database:'connected'}})}
+  catch(error){console.error('Health check database failure',error.code||'unknown');s.status(503).json({success:false,message:'Database unavailable'})}
+});
 app.use('/api',(q,s)=>s.status(404).json({success:false,message:'API route not found'}));
 app.use((e,q,s,n)=>{
   if(s.headersSent)return n(e);

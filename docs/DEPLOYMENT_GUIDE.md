@@ -1,49 +1,46 @@
 # Deployment guide
 
-**Deployment status: existing Render and Vercel services are live but currently degraded.** This guide does not claim that the repair changes in the current branch have been deployed. No live Supabase migration or database write has been performed.
+**Current status (read-only checks, 2026-12-17):** Render `/api/health` returns HTTP 200 with database connected and `/api/categories` returns HTTP 200. `/api/settings` and product-list routes return HTTP 500; `/api/capabilities` returns HTTP 404. The production UUID/schema adapter is implemented and locally tested, but is not deployed. Storefront recovery and post-deployment verification remain pending. No production data or schema was modified, and no deployment was started.
 
-## Local setup is not production deployment
+## Hosting configuration
 
-For local development, use `START.bat` or the instructions in [INSTALLATION_GUIDE.md](./INSTALLATION_GUIDE.md). Local `backend/launch.js` initializes the local schema and sample catalog. Do not configure production credentials in a local shell and do not run `npm run setup` against production; the command is intentionally blocked when `NODE_ENV=production`.
+- **Backend:** Render Blueprint at the repository root (`render.yaml`); build `cd backend && npm ci`, start `cd backend && npm start`, health path `/api/health`.
+- **Frontend:** Vercel static site with Root Directory `frontend`; `frontend/vercel.json` outputs `dist/`.
+- **API origin:** Set Vercel `ZYLO_API_BASE_URL` to the HTTPS Render origin, such as `https://zylo-m9nq.onrender.com` (origin only). Set Render `FRONTEND_ORIGIN` to the exact Vercel production origin, such as `https://zylo-codealpha-frontend.vercel.app`.
+- **Database/TLS:** Render holds private `DATABASE_URL`; `PGSSLROOTCERT` points to a Supabase-provided CA mounted as a Render secret file. TLS certificate verification remains enabled. Keep all secrets out of Vercel and Git.
 
-## Configured hosting layout
+## Verified production schema
 
-- **Database:** Supabase PostgreSQL, accessed server-side by the backend through `pg`. The frontend does not use a Supabase browser client.
-- **Backend:** Render Blueprint in the project-root `render.yaml`. It runs `cd backend && npm ci` and `cd backend && npm start`, sets production mode and trusted-proxy settings, generates `JWT_SECRET`, and declares `/api/health`.
-- **Frontend:** Vercel static site with `frontend/` as the project root, using `frontend/vercel.json`. The build runs `npm run build`, outputs `dist/`, and requires `ZYLO_API_BASE_URL` to be set to the HTTPS Render API origin.
+The read-only inspector connected to the configured Supabase pooler with TLS verification and found nine public tables: `_zylo_migrations`, `users`, `categories`, `products`, `cart_items`, `inventory_adjustments`, `orders`, `order_items`, and `order_status_history`. Primary keys and relevant foreign keys use UUIDs. Product fields include `image_url`, `is_active`, and `is_featured`; product brand, original price, rating, and image gallery tables are absent. Orders store COD payment state, recipient/address snapshots, item snapshots, and status history.
 
-There is **no Vercel API proxy or rewrite** configured. The browser calls the Render API origin directly. Configure the Render `FRONTEND_ORIGIN` to the exact HTTPS Vercel site origin (comma-separated only for additional explicitly trusted origins); the API enforces this CORS allowlist in production. Set `ZYLO_API_BASE_URL` in Vercel, not in source files.
+The checked-in ordered SQL migrations belong to the local integer-ID schema. **Do not run `npm run migrate` or `npm run setup` against production.** An additive feature proposal is at `backend/database/proposals/production_optional_features.sql`; it is outside the active migration directory and has not been executed.
 
-## Current production incident — 2026-12-15
+## Local environment file selection
 
-Read-only checks against the supplied deployment URLs found the frontend build uses the expected Render API origin and the Render API accepts a CORS preflight from the exact Vercel origin. However, `/api/health` returns HTTP 503 (`Database unavailable`), and public catalog GETs return HTTP 500. The reported `SELF_SIGNED_CERT_IN_CHAIN` is consistent with PostgreSQL TLS chain validation failing: the health endpoint executes `SELECT 1`, and the backend uses `pg` with certificate verification enabled. No literal database hostname is available from the public responses; after deploying the diagnostic logging change, Render logs will report the database host (never the URL credentials) with the TLS error code.
+By default the backend loads `.env` beside its active backend directory. To use a private environment file outside the checkout, set `ZYLO_ENV_FILE` in the current shell to that absolute file path. For example:
 
-Do not disable certificate verification. Obtain the PostgreSQL provider's CA certificate from the intended database project's trusted connection/SSL settings, upload it to the Render service under **Environment → Secret Files**, and set `PGSSLROOTCERT` to `/etc/secrets/<uploaded-file-name>`. The application validates that file as a CA certificate and continues to require TLS verification. Verify the certificate source and project before applying it. If the provider's certificate is already publicly trusted, do not set `PGSSLROOTCERT`; instead check the actual `DATABASE_URL` host and the provider's current TLS configuration.
+```powershell
+$env:ZYLO_ENV_FILE = 'C:\path\to\private\backend\.env'
+Set-Location 'C:\path\to\ZYLO\zylo\backend'
+npm.cmd run db:inspect-schema
+```
 
-## Production rollout sequence
+The inspector is read-only and restricted to Supabase PostgreSQL URLs. It reads only `information_schema` and PostgreSQL constraints. Never include the environment file or its values in Git or logs.
 
-Only proceed with owner authorization and after confirming the intended Supabase project and a restorable backup.
+## Production compatibility limits
 
-1. In Supabase, select the intended PostgreSQL project, verify the application database role and backup, and retain connection credentials privately.
-2. Create/import the Render Blueprint from the repository root using `render.yaml`. Set private `DATABASE_URL` and exact HTTPS `FRONTEND_ORIGIN`. Render generates `JWT_SECRET`. Configure optional `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` only if admins need persistent product-image uploads. If the PostgreSQL provider requires a custom CA, obtain its trusted CA certificate from the provider, upload it to the Render service as a secret file, then set `PGSSLROOTCERT` to that file's absolute path. The backend validates the certificate and always keeps TLS verification enabled; never disable verification to work around a certificate error.
-3. Review the existing schema and migration effects. From the Render service shell, run the explicit migration command only after target and backup verification:
+Production routes support UUID catalog IDs, categories, search, price and stock filters, featured/new/best sorting, product details from existing `image_url`, cart, transactional COD checkout, idempotency, customer order history/cancellation, profile/password updates, admin catalog/category/order/report functions, and soft product/category deactivation.
 
-   ```sh
-   cd backend && npm run migrate
-   ```
+Current production tables do not support saved addresses, wishlist, reviews, editable shipping settings, contact-message storage/inbox, newsletter subscriptions, password reset tokens, brand/rating/discount filters, or a distinct “Out for Delivery” status. The existing app policy of free delivery at ₹999 and ₹79 otherwise remains the checkout fallback; admins cannot edit it until settings are added. The storefront gives explicit unavailable states for these features. Product image upload additionally needs server-side Supabase Storage configuration; existing `image_url` values remain usable.
 
-   Production startup does not apply migrations automatically. Do not run `npm run setup` in production.
-4. If an admin must be provisioned, temporarily configure `ADMIN_EMAIL` and `ADMIN_PASSWORD` as Render secrets and run:
+## Local verification completed
 
-   ```sh
-   cd backend && npm run provision-admin
-   ```
+The following checks describe the local checkout, not the deployed service. The adapter selection is activated by `NODE_ENV=production` and the Render Blueprint sets that value; current live route results show the updated adapter is not yet running there. Latest local verification on 2026-12-17: backend tests **14/14 passed** with an isolated temporary PGlite directory; syntax checks passed for **20 backend** and **11 frontend** JavaScript files; `git diff --check` passed with line-ending notices only. The frontend production build passed from a temporary source copy using the Render API origin. The existing project `frontend/dist` was preserved because the build script deletes and recreates its output directory.
 
-   The provisioning command requires a password between 14 and 72 UTF-8 bytes. Remove `ADMIN_PASSWORD` from the service environment after successful provisioning.
-5. In Vercel, import the same repository with Root Directory `frontend`, use the checked-in Vercel configuration, and set `ZYLO_API_BASE_URL` to the actual HTTPS Render service origin. Do not add a rewrite unless separately designed and tested.
-6. Confirm the Vercel production origin is the exact Render `FRONTEND_ORIGIN` value, then redeploy the backend if the value changed.
-7. Verify `/api/health`, catalog requests, allowed-origin CORS/preflight, authentication, and admin authorization on the deployed URLs. Run customer/order smoke tests only with an explicitly authorized test account and order.
+- `npm.cmd test` in `backend/` with an isolated temporary PGlite database: 14/14 tests passed, including the UUID production-schema integration test (latest run 2026-12-17).
+- Frontend production build in an isolated temporary copy: passed with the Render API origin and generated API config/CSP verified; project `frontend/dist` was not touched (2026-12-17).
+- `node --check`: 20 backend and 11 frontend JavaScript files passed (2026-12-17).
+- `git diff --check`: passed; Git reported only line-ending conversion notices (2026-12-17).
+- `npm.cmd run db:inspect-schema` with the explicitly selected local env file: connected successfully and returned schema metadata. No row data was queried by the inspector.
 
-## Configuration references
-
-See [ENVIRONMENT_VARIABLES.md](./ENVIRONMENT_VARIABLES.md) for variable names, scope, and secret handling, and [ZYLO_PRODUCTION_DEPLOYMENT_REPORT.md](../ZYLO_PRODUCTION_DEPLOYMENT_REPORT.md) for the current blockers. Do not put database credentials, JWT secrets, or the Supabase service key in frontend code or commit them.
+These local checks do not establish that the current deployed application works. Do not deploy until the change set is reviewed and explicitly approved. After approval, deploy the backend from the repository root using the existing Render Blueprint and deploy Vercel from the `frontend/` root with `ZYLO_API_BASE_URL` configured. Then verify deployed `/api/health`, catalog/categories, CORS, authentication, and admin authorization. Do not perform live customer checkout tests; use an isolated PGlite fixture for writes.

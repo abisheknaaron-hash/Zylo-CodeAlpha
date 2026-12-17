@@ -2,6 +2,8 @@
 
 Configure backend values in the ignored `backend/.env` for local work, or in the backend hosting provider's private environment settings. The checked-in `backend/.env.example` contains blank values/defaults only. Never copy real credentials into documentation, frontend code, screenshots, or Git.
 
+The backend loads `.env` from its own directory. To select an already-existing local environment file outside the active checkout, set `ZYLO_ENV_FILE` to that absolute path before starting a backend command. For example, in PowerShell: `$env:ZYLO_ENV_FILE='C:\path\to\private\backend\.env'`. This selector is local-only; Render reads its service environment and mounted secret files. Do not copy secrets into the repository to work around differing checkout paths.
+
 | Variable | Used by | Purpose and requirement |
 |---|---|---|
 | `JWT_SECRET` | Backend | Required; signs/verifies bearer JWTs and must contain at least 32 characters. Keep private. |

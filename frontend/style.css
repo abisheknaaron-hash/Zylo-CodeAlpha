@@ -473,6 +473,7 @@ label { color: var(--ink-soft); }
 .row {
   display: flex;
   flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 10px;
   margin: 0 0 10px;
@@ -639,7 +640,7 @@ body:has(.admin-tabs) #view > h2:first-of-type { margin-bottom: 22px; }
 }
 @media (max-width: 700px) {
   .announcement { font-size: 9px; }
-  .nav-shell { min-height: 66px; grid-template-columns: auto 1fr auto; }
+  .nav-shell { min-height: 66px; grid-template-columns: auto 1fr auto; gap: 18px; }
   .logo { font-size: 23px; }
   .menu-toggle { display: inline-flex; grid-column: 1; grid-row: 1; }
   .logo { grid-column: 2; grid-row: 1; justify-self: center; }

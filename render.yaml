@@ -16,6 +16,8 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
+      - key: PGSSLROOTCERT
+        sync: false
       - key: FRONTEND_ORIGIN
         sync: false
       - key: ADMIN_EMAIL

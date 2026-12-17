@@ -11,14 +11,20 @@ Object.assign(process.env, {
 
 const app = require('../server');
 const db = require('../db');
+let productionServer;
+let poolClosed=false;
+test.after(async () => {
+  if(productionServer?.listening)await new Promise(resolve=>productionServer.close(resolve));
+  if(!poolClosed){poolClosed=true;await db.close();}
+});
+
+test('production migration entry point refuses the local integer migration set', async () => {
+  await assert.rejects(db.migrate(), /Production migrations are disabled/);
+});
 
 test('production CORS allows only configured frontend origin', async t => {
-  const server = app.listen(0);
+  const server = productionServer = app.listen(0);
   await new Promise(resolve => server.once('listening', resolve));
-  t.after(async () => {
-    await new Promise(resolve => server.close(resolve));
-    await db.close();
-  });
   const base = `http://127.0.0.1:${server.address().port}`;
 
   const preflight = await fetch(`${base}/api/orders`, {
@@ -45,4 +51,8 @@ test('production CORS allows only configured frontend origin', async t => {
   });
   assert.equal(rejected.status, 403);
   assert.equal(rejected.headers.get('access-control-allow-origin'), null);
+
+  const malformedId = await fetch(`${base}/api/products/not-a-uuid`);
+  assert.equal(malformedId.status, 400);
+  assert.equal((await malformedId.json()).message, 'Invalid id');
 });

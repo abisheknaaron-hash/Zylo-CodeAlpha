@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('./config/env');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -78,6 +78,9 @@ if (process.env.DATABASE_URL) {
     }
   };
   migrate = async () => {
+    if (process.env.NODE_ENV === 'production') {
+      throw Error('Production migrations are disabled in this application. Inspect the live schema and use an approved, reviewed migration plan.');
+    }
     await pool.query(`create table if not exists schema_migrations (
       filename text primary key,
       checksum char(64) not null,

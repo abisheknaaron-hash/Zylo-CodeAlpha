@@ -32,13 +32,13 @@ const pages={
   <p class="product-count">Showing ${list.length} product${list.length===1?'':'s'} on this page</p>
   <div class="grid">${list.map(card).join('')||'<div class="empty-state"><h2>No products found</h2><p>Try adjusting your search or filters.</p></div>'}</div>
   <div class="pagination"><button class="button secondary" data-page="-1" ${filter.page>1?'':'disabled'}>Previous</button><button class="button secondary" data-page="1" ${list.length<12?'disabled':''}>Next</button></div>`},
- async login(){return me()?`<section class="auth-shell"><div class="auth-panel"><a class="auth-brand" href="#/">ZYLO</a><p>Signed in as ${esc(me().user.email)}</p><button class="button secondary" type="button" data-out>Log out</button></div></section>`:`<section class="auth-shell"><div class="auth-panel">
+ async login(tab='login'){return me()?`<section class="auth-shell"><div class="auth-panel"><a class="auth-brand" href="#/">ZYLO</a><p>Signed in as ${esc(me().user.email)}</p><button class="button secondary" type="button" data-out>Log out</button></div></section>`:`<section class="auth-shell"><div class="auth-panel">
   <a class="auth-brand" href="#/">ZYLO</a><span class="eyebrow">Your account</span>
   <div class="auth-tabs" role="tablist" aria-label="Account access">
-    <button class="auth-tab" type="button" role="tab" id="login-tab" aria-controls="login-panel" aria-selected="true" data-auth-tab="login">Login</button>
-    <button class="auth-tab" type="button" role="tab" id="register-tab" aria-controls="register-panel" aria-selected="false" tabindex="-1" data-auth-tab="register">Create account</button>
+    <button class="auth-tab" type="button" role="tab" id="login-tab" aria-controls="login-panel" aria-selected="${tab === 'login'}" ${tab === 'login' ? '' : 'tabindex="-1"'} data-auth-tab="login">Login</button>
+    <button class="auth-tab" type="button" role="tab" id="register-tab" aria-controls="register-panel" aria-selected="${tab === 'register'}" ${tab === 'register' ? '' : 'tabindex="-1"'} data-auth-tab="register">Create account</button>
   </div>
-  <section id="login-panel" role="tabpanel" aria-labelledby="login-tab">
+  <section id="login-panel" role="tabpanel" aria-labelledby="login-tab" ${tab === 'login' ? '' : 'hidden'}>
     <h1>Login to your account</h1>
     <form class="stack" id="login">
       <label>Email address<input name="email" type="email" autocomplete="email" placeholder="Email address" required></label>
@@ -48,7 +48,7 @@ const pages={
       <button class="button" type="submit">Login</button>
     </form>
   </section>
-  <section id="register-panel" role="tabpanel" aria-labelledby="register-tab" hidden>
+  <section id="register-panel" role="tabpanel" aria-labelledby="register-tab" ${tab === 'register' ? '' : 'hidden'}>
     <h1>Create your account</h1>
     <form class="stack" id="register">
       <label>Full name<input name="name" type="text" autocomplete="name" placeholder="Full name" required></label>
@@ -66,6 +66,7 @@ const pages={
  async orders(){const o=await api('/orders');return '<div class="page-intro"><span class="eyebrow">Your account</span><h1>My orders</h1><p>Review your purchases and follow their status.</p></div>'+(o.map(x=>`<article class="order-card"><a href="#/order/${x.id}"><strong>${esc(x.order_number)}</strong></a><span>${new Date(x.created_at).toLocaleDateString()}</span><span>₹${esc(x.total)}</span><span class="order-status">${esc(x.status)}</span><span>COD payment: ${esc(x.payment_status||'PENDING')}</span></article>`).join('')||'<p>No orders yet.</p>')},
  async admin(){const o=await api('/admin/orders');return '<h2>Manage orders</h2>'+(o.map(x=>`<div class="row"><b>${x.order_number}</b> ${esc(x.full_name)}, ${esc(x.city)}, ${esc(x.phone)}, ₹${x.total}<br><select data-status="${x.id}"><option>${x.status}</option>${['Confirmed','Processing','Shipped','Out for Delivery','Delivered','Cancelled'].map(s=>`<option>${s}</option>`).join('')}</select></div>`).join('')||'<p>No orders yet.</p>')}
 };
+pages.register=async()=>pages.login('register');
 pages.shop=pages[''];
 async function render(){
   const generation=++renderGeneration;
@@ -114,7 +115,9 @@ async function render(){
   }catch(e){
     if(generation!==renderGeneration)return;
     view.setAttribute('aria-busy','false');
-    view.innerHTML=`<section class="error-state"><span class="eyebrow">Something went wrong</span><h2>We couldn't load this page.</h2><p>${esc(e.message)}</p><button class="button" type="button" data-retry>Try again</button></section>`;
+    const titles={shop:'Shop all',categories:'Categories',product:'Product details',wishlist:'Wishlist',cart:'Your bag',orders:'My orders',profile:'My account',register:'Create account',admin:'Admin dashboard'};
+    const title=titles[destination.split('/')[0]]||'This section';
+    view.innerHTML=`<section class="error-state" role="alert"><span class="eyebrow">Live store data unavailable</span><h1>${esc(title)} is temporarily unavailable.</h1><p>${esc(e.message)} No product prices or inventory have been substituted.</p><button class="button" type="button" data-retry>Try again</button><a class="button secondary" href="#/">Return to home</a></section>`;
     say(e.message);
   }
 }
@@ -175,4 +178,4 @@ view.addEventListener('error',e=>{
     image.src='/img/zylo-fallback.svg';
   }
 },true);
-addEventListener('hashchange',()=>{say('');render()});
+addEventListener('hashchange',()=>{scrollTo({top:0,behavior:'instant'});say('');render().then(()=>scrollTo({top:0,behavior:'instant'}))});

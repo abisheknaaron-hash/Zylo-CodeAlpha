@@ -6,7 +6,7 @@ process.chdir(__dirname);
     let e='',p='';while(!/^\S+@\S+\.\S+$/.test(e))e=(await rl.question('Admin email: ')).trim();
     while(p.length<10||/[\s#"'`]/.test(p))p=await rl.question('Admin password (10+ characters, no spaces, quotes or #): ');rl.close();
     fs.writeFileSync('.env',`JWT_SECRET=${crypto.randomBytes(32).toString('hex')}\nADMIN_EMAIL=${e}\nADMIN_PASSWORD=${p}\nPGLITE_DIR=./.data\n`);}
-  require('dotenv').config();
+  require('./config/env');
   await require('./seed')();
   const port=process.env.PORT||3000;
   require('./server').listen(port,()=>console.log(`\nZYLO is running. Open http://localhost:${port}`));
