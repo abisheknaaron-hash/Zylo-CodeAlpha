@@ -107,6 +107,7 @@ require('./account')(app,{h,fail,auth,id,db,str});
 require('./manage')(app,{h,fail,auth,id,db,str});
 require('./extras')(app,{h,fail,auth,id,db,str});
 }
+require('./admin-diagnostic').registerAdminDiagnostic(app,{db});
 app.get('/api/health',async(q,s)=>{
   try{await db.query('select 1');s.json({success:true,data:{status:'ok',database:'connected'}})}
   catch(error){console.error('Health check database failure',error.code||'unknown');s.status(503).json({success:false,message:'Database unavailable'})}

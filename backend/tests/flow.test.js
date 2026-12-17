@@ -1,5 +1,13 @@
-const test=require('node:test'),assert=require('node:assert');
-Object.assign(process.env,{DATABASE_URL:'',JWT_SECRET:'t'.repeat(40),ADMIN_EMAIL:'admin@test.local',ADMIN_PASSWORD:'test-only-password'});
+const test=require('node:test'),assert=require('node:assert'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const flowPgliteDir=fs.mkdtempSync(path.join(os.tmpdir(),'zylo-flow-pglite-'));
+Object.assign(process.env,{DATABASE_URL:'',PGLITE_DIR:flowPgliteDir,JWT_SECRET:'t'.repeat(40),ADMIN_EMAIL:'admin@test.local',ADMIN_PASSWORD:'test-only-password'});
+test.after(async()=>{
+  const db=require('../db');
+  await db.close();
+  const tempRoot=fs.realpathSync(os.tmpdir()),target=fs.realpathSync(flowPgliteDir);
+  if(path.dirname(target)!==tempRoot||!path.basename(target).startsWith('zylo-flow-pglite-'))throw Error('Refusing to remove a path outside this test\'s temporary PGlite directory.');
+  fs.rmSync(target,{recursive:true,force:true});
+});
 test('customer order and admin update',async()=>{
   await require('../seed')();
   const srv=require('../server').listen(0),base=`http://localhost:${srv.address().port}/api`;
@@ -28,7 +36,7 @@ test('customer order and admin update',async()=>{
     assert.equal(confirmed.status,'Confirmed');
     assert.equal(confirmed.payment_status,'PENDING');
     assert.equal((await call('/admin/orders','GET',null,a)).data[0].payment_status,'PENDING');
-  }finally{srv.close()}
+  }finally{await new Promise(resolve=>srv.close(resolve))}
 });
 test('details, wishlist, reviews, tracking and cancel',async()=>{
   const srv=require('../server').listen(0),base=`http://localhost:${srv.address().port}/api`;
@@ -57,7 +65,7 @@ test('details, wishlist, reviews, tracking and cancel',async()=>{
     const cancelled=(await call('/orders/'+o.id,'GET',null,t)).data;
     assert.equal(cancelled.history.length,2);
     assert.equal(cancelled.payment_status,'PENDING');
-  }finally{srv.close()}
+  }finally{await new Promise(resolve=>srv.close(resolve))}
 });
 test('admin dashboard and product management',async()=>{
   const srv=require('../server').listen(0),base=`http://localhost:${srv.address().port}/api`;
@@ -75,7 +83,7 @@ test('admin dashboard and product management',async()=>{
     assert.equal((await call('/products/'+p.id,'DELETE',null,a)).status,200);
     assert.equal((await call('/products/'+p.id)).status,404);
     assert.equal((await call('/categories','POST',{name:'Books'},a)).status,200);
-  }finally{srv.close()}
+  }finally{await new Promise(resolve=>srv.close(resolve))}
 });
 test('image upload and newsletter',async()=>{
   const srv=require('../server').listen(0),base=`http://localhost:${srv.address().port}/api`,fs=require('fs');let url;
@@ -86,7 +94,7 @@ test('image upload and newsletter',async()=>{
     const r=await up(Buffer.from([137,80,78,71,13,10,26,10]));assert.equal(r.status,200);url=(await r.json()).data.url;
     assert.equal((await (await fetch(base+'/products/1')).json()).data.image,url);
     for(let i=0;i<2;i++)assert.equal((await fetch(base+'/newsletter',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"email":"n@test.local"}'})).status,200);
-  }finally{srv.close();if(url)fs.unlinkSync(require('path').join(__dirname,'../../frontend',url))}
+  }finally{await new Promise(resolve=>srv.close(resolve));if(url)fs.unlinkSync(require('path').join(__dirname,'../../frontend',url))}
 });
 test('profile, password, addresses, contact',async()=>{
   const srv=require('../server').listen(0),base=`http://localhost:${srv.address().port}/api`;
@@ -105,7 +113,7 @@ test('profile, password, addresses, contact',async()=>{
     assert.equal((await call('/contact','POST',{name:'A',email:'a@test.local',subject:'Hi',message:'Hello'})).status,200);
     assert.equal((await call('/admin/messages','GET',null,a)).data.length,1);
     assert.equal((await call('/admin/messages','GET',null,t)).status,403);
-  }finally{srv.close()}
+  }finally{await new Promise(resolve=>srv.close(resolve))}
 });
 test('shop filters and order search',async()=>{
   const srv=require('../server').listen(0),base=`http://localhost:${srv.address().port}/api`;
@@ -117,7 +125,7 @@ test('shop filters and order search',async()=>{
     const a=(await (await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'admin@test.local',password:'test-only-password'})})).json()).data.token;
     const [o]=await get('/admin/orders',a);
     assert.equal((await get('/admin/orders?search='+o.order_number,a)).length,1);
-  }finally{srv.close()}
+  }finally{await new Promise(resolve=>srv.close(resolve))}
 });
 test('categories, review removal, reports',async()=>{
   const srv=require('../server').listen(0),base=`http://localhost:${srv.address().port}/api`;
@@ -133,7 +141,7 @@ test('categories, review removal, reports',async()=>{
     assert.ok((await call('/admin/reports','GET',null,a)).data.sales.length);
     assert.equal((await call('/admin/reports?from=2026-02-31','GET',null,a)).status,400);
     assert.equal((await call('/admin/reports')).status,401);
-  }finally{srv.close()}
+  }finally{await new Promise(resolve=>srv.close(resolve))}
 });
 test('settings, password reset, images',async()=>{
   const srv=require('../server').listen(0),base=`http://localhost:${srv.address().port}/api`;
@@ -148,5 +156,5 @@ test('settings, password reset, images',async()=>{
     const body={token:link.split('/reset/')[1],password:'resetpass123'};
     assert.equal((await call('/auth/reset','POST',body)).status,200);
     assert.equal((await call('/auth/reset','POST',body)).status,400);
-  }finally{console.log=log;srv.close()}
+  }finally{console.log=log;await new Promise(resolve=>srv.close(resolve))}
 });

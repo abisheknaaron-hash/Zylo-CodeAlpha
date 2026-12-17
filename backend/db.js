@@ -3,10 +3,12 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const postgresSsl = require('./postgres-ssl');
+const createReadOnlyRunner = require('./db-read-only');
 
 const migrationDir = path.join(__dirname, 'database');
 let query;
 let tx;
+let readOnly;
 let migrate;
 let close;
 
@@ -35,9 +37,9 @@ if (process.env.DATABASE_URL) {
     }
   }
   connectionUrl.searchParams.delete('sslmode');
-  const databaseHost = connectionUrl.hostname;
   const logDatabaseError = error => {
-    console.error(`PostgreSQL request failed host=${databaseHost} code=${error.code || 'unknown'}`);
+    const code = typeof error?.code === 'string' && /^[A-Z0-9_]+$/.test(error.code) ? error.code : 'unknown';
+    console.error(`PostgreSQL request failed code=${code}`);
   };
   const pool = new Pool({
     connectionString: connectionUrl.toString(),
@@ -77,6 +79,7 @@ if (process.env.DATABASE_URL) {
       client?.release();
     }
   };
+  readOnly = createReadOnlyRunner(pool);
   migrate = async () => {
     if (process.env.NODE_ENV === 'production') {
       throw Error('Production migrations are disabled in this application. Inspect the live schema and use an approved, reviewed migration plan.');
@@ -110,6 +113,10 @@ if (process.env.DATABASE_URL) {
   const database = new PGlite(process.env.PGLITE_DIR);
   query = async (sql, params) => (await database.query(sql, params)).rows;
   tx = fn => database.transaction(t => fn(async (sql, params) => (await t.query(sql, params)).rows));
+  readOnly = fn => database.transaction(async t => {
+    await t.query('set transaction read only');
+    return fn(async (sql, params) => (await t.query(sql, params)).rows);
+  });
   migrate = async () => {
     await database.exec(`create table if not exists schema_migrations (
       filename text primary key,
@@ -141,4 +148,4 @@ if (process.env.DATABASE_URL) {
   close = () => database.close();
 }
 
-module.exports = { query, tx, migrate, close };
+module.exports = { query, tx, readOnly, migrate, close };
