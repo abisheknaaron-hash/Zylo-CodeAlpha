@@ -19,10 +19,17 @@ let expectedProjectRef;
 
 try {
   const supabaseUrl = new URL(process.env.SUPABASE_URL);
+  const projectHostSuffix = '.supabase.co';
+  const projectRef = supabaseUrl.hostname.endsWith(projectHostSuffix)
+    ? supabaseUrl.hostname.slice(0, -projectHostSuffix.length)
+    : '';
 
-  if (supabaseUrl.protocol !== 'https:') throw Error();
+  if (supabaseUrl.protocol !== 'https:' ||
+      !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(projectRef) ||
+      supabaseUrl.username || supabaseUrl.password || supabaseUrl.port ||
+      supabaseUrl.pathname !== '/' || supabaseUrl.search || supabaseUrl.hash) throw Error();
 
-  expectedProjectRef = supabaseUrl.hostname.split('.')[0];
+  expectedProjectRef = projectRef;
 } catch {
   throw Error('A valid production SUPABASE_URL is required.');
 }
@@ -67,8 +74,8 @@ async function provisionAdmin() {
 if (require.main === module) {
   provisionAdmin()
     .then(action => console.log(`Administrator account ${action}.`))
-    .catch(error => {
-      console.error('Administrator provisioning failed:', error.message);
+    .catch(() => {
+      console.error('Administrator provisioning failed. Check the sanitized PostgreSQL error log.');
       process.exitCode = 1;
     })
     .finally(() => db.close());

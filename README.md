@@ -57,7 +57,7 @@ Use `npm.cmd` in PowerShell if the execution policy blocks `npm.ps1`; `START.bat
 
 The backend reads `.env` beside the active `backend/` folder; use `backend/.env.example` as the variable-name reference. If your private local environment file lives elsewhere, set `ZYLO_ENV_FILE` to its absolute path for the current shell instead of copying credentials into the repository. Render uses its private service environment and mounted secret files. Configure `JWT_SECRET` with a private random value of at least 32 characters. Leave `DATABASE_URL` empty for the local PGlite database, or set it to the authorized PostgreSQL connection URL. Never put database credentials, JWT secrets, or the Supabase service key in frontend files or commit `.env`.
 
-Backend variables: `JWT_SECRET`, `NODE_ENV`, `PORT`, `TRUST_PROXY`, `FRONTEND_ORIGIN`, `DATABASE_URL`, optional `PGSSLROOTCERT`, `PGLITE_DIR`, and optional `ADMIN_EMAIL`/`ADMIN_PASSWORD` for local provisioning. If the PostgreSQL provider requires a custom CA, `PGSSLROOTCERT` must be an absolute path to its trusted PEM CA certificate; TLS verification remains enabled. Product-image storage additionally accepts server-only `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`. The Vercel frontend build requires the public backend origin in `ZYLO_API_BASE_URL`; Render uses `FRONTEND_ORIGIN` for its HTTPS CORS allowlist.
+Backend variables: `JWT_SECRET`, `NODE_ENV`, `PORT`, `TRUST_PROXY`, `FRONTEND_ORIGIN`, `DATABASE_URL`, optional `PGSSLROOTCERT`, `PGLITE_DIR`, and `ADMIN_EMAIL`/`ADMIN_PASSWORD` when running the explicit admin-provisioning command. If the PostgreSQL provider requires a custom CA, `PGSSLROOTCERT` must be an absolute path to its trusted PEM CA certificate; TLS verification remains enabled. Production admin provisioning also requires `SUPABASE_URL` so it can independently verify that the database project matches the configured Supabase project; Render declares this variable as `sync: false`, so configure its HTTPS project URL in the Render service environment. Product-image storage additionally accepts the server-only `SUPABASE_SERVICE_KEY`. The Vercel frontend build requires the public backend origin in `ZYLO_API_BASE_URL`; Render uses `FRONTEND_ORIGIN` for its HTTPS CORS allowlist.
 
 ## Production architecture
 
@@ -84,6 +84,8 @@ Tests use PGlite and isolated production-configuration tests; they do not prove 
 
 The browser smoke test is `backend/tests/browser_smoke.py`; it expects a local server with the isolated admin fixture (`admin@test.local`) and uses a unique generated customer email. Its default origin is `http://localhost:3111`; set `ZYLO_BASE_URL` to use another local test port. Run it only against disposable test data. It requires Python Playwright and a Chromium browser.
 
+Latest local verification on 2026-12-17: `npm.cmd test` passed **38/38** tests; the product validator passed for all **26** proposed products; and the frontend production build passed in a temporary copy with the Render API origin and matching CSP. The existing `frontend/dist` was not changed. The tests exercise registration/login, cart, COD orders, order history, admin product/order operations, SSL verification, and the isolated production-schema catalog batch; they do not prove authenticated production behavior.
+
 ## Screenshots
 
 Captured on 2026-12-15 from the locally running app backed by disposable PGlite data. The screenshots contain only sample catalog data and blank forms; no order was placed:
@@ -99,8 +101,22 @@ Captured on 2026-12-15 from the locally running app backed by disposable PGlite 
 | [Create Account tab](./docs/submission-screenshots/create-account-tab.png) | Registration form in its separate account tab |
 | [Admin dashboard](./docs/submission-screenshots/admin-dashboard.png) | Dashboard metrics and reports |
 
-For a fuller presentation, capture order confirmation/history using a disposable test order, admin product/order management, and mobile layouts. Never include real customer information, credentials, or production data. The repository has an initial commit on `main`; production recovery still requires verifying the Supabase CA file and its Render path, then deploying the approved frontend fixes from an updated `main` branch, as described in [the deployment guide](./docs/DEPLOYMENT_GUIDE.md).
+The screenshots above are existing local sample-data captures. For a fuller presentation, capture order confirmation/history using a disposable test order, admin product/order management, and mobile layouts. Never include real customer information, credentials, or production data.
 
 ## Deployment status
 
-Vercel and Render deployments are available at [the Vercel frontend](https://zylo-codealpha-frontend.vercel.app) and [the Render API](https://zylo-m9nq.onrender.com). Read-only checks on 2026-12-17 confirmed Render `/api/health` and `/api/categories` return HTTP 200, while `/api/settings` and product-list routes return HTTP 500 and `/api/capabilities` returns HTTP 404. Local changes implement the UUID-compatible production adapter and storefront error handling, but those changes are not yet deployed. No production migration or write operation was run. After the approved changes are pushed, verify Render and Vercel deployments and recheck the live storefront; do not treat the push itself as deployment success.
+Vercel and Render deployments are available at [the Vercel frontend](https://zylo-codealpha-frontend.vercel.app) and [the Render API](https://zylo-m9nq.onrender.com). Read-only checks on 2026-12-17 returned HTTP 200 from Render `/api/health`, `/api/categories` (3 categories), and `/api/products` (4 active products). Browser checks confirmed four storefront cards with loaded images, category and search filters, product details, and no horizontal overflow at 390px or 1440px. The production catalogue therefore remains at four products; the 26-product import has not been run.
+
+The Render Blueprint declares `SUPABASE_URL` with `sync: false`; it must be populated in the Render service environment with the HTTPS URL for the same project as `DATABASE_URL`. The current workspace has no production database URL or production admin token, so no production database identity check, authenticated preflight, or admin provisioning was performed. Local `.env` credentials were not sent to Render. No production data was modified, and no deployment was started.
+
+## CodeAlpha submission checklist
+
+- [x] Local backend suite: 38/38 tests passed; catalog validator: 26 proposed products passed; isolated frontend build passed.
+- [x] Public storefront smoke check: four product cards/images, categories, search, category filter, product details, and desktop/mobile horizontal-overflow checks.
+- [x] Existing local sample-data screenshots are listed above.
+- [ ] Capture order confirmation/history, admin product/order management, and mobile screenshots using disposable local data before final submission.
+- [ ] In Render, set `SUPABASE_URL` to the HTTPS project URL matching `DATABASE_URL`. Keep SSL certificate verification enabled and verify the configured CA file/path.
+- [ ] In the authorized production runtime, verify the production database identity, then run admin provisioning with the intended production credentials. Do not copy secrets into this repository.
+- [ ] Run the authenticated read-only catalog preflight. Review the 26 proposed products and explicitly approve before running the production insert.
+- [ ] After approval, import the batch and verify 30 active products across 3 categories, then run authenticated admin/product/order checks. Do not use live customer checkout for test orders.
+- [ ] Deploy only after review and approval; then recheck the deployed API and storefront. No deployment or production write was performed during this verification.

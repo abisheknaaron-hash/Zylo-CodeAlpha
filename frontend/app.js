@@ -77,9 +77,12 @@ async function render(){
   const query=new URLSearchParams(queryString);
   const page=route||'';
   if(page==='shop'){
-    for(const key of ['search','category','sort','brand','min','max','rating','discount','stock'])
-      if(query.has(key))filter[key]=query.get(key);
-    if(query.has('sort'))filter.sort=query.get('sort');
+    const next={search:'',category:'',sort:'',page:1};
+    for(const k of ['search','category','sort','brand','min','max','rating','discount','stock'])
+      if(query.has(k))next[k]=query.get(k);
+    const p=parseInt(query.get('page'),10);
+    if(p>0)next.page=p;
+    filter=next;
   }
   let destination=page;
   if(['profile','adminsettings','orders','order','admin','adminproducts','adminorders','adminreports','wishlist'].includes(page.split('/')[0])&&!u)destination='login';
@@ -140,9 +143,9 @@ view.addEventListener('click',e=>{const d=e.target.dataset;
     e.target.setAttribute('aria-pressed',String(visible));
   }
   if(d.add){if(!me())return location.hash='#/login';act(async()=>{await api('/cart','POST',{productId:d.add,quantity:1});say('Added to cart')})}
-  if(d.cat){filter={...filter,category:d.cat,page:1};location.hash='#/shop?category='+encodeURIComponent(d.cat)}
+  if(d.cat){const target='#/shop?category='+encodeURIComponent(d.cat);if(location.hash===target)render();else location.hash=target}
   if(d.remove)act(()=>api('/cart/'+d.remove,'DELETE'));
-  if(d.page)act(()=>filter.page+=+d.page);
+  if(d.page){filter.page=Math.max(1,(Number(filter.page)||1)+Number(d.page));const target='#/shop?'+new URLSearchParams(filter);if(location.hash===target)render();else location.hash=target}
   if('retry' in d)render();
   if('out' in d)act(()=>delete localStorage.zylo)});
 view.addEventListener('keydown',e=>{
@@ -158,7 +161,7 @@ view.addEventListener('change',e=>{const d=e.target.dataset,v=e.target.value;
   if(d.status)act(()=>api(`/admin/orders/${d.status}/status`,'PUT',{status:v}))});
 document.querySelector('#header-search')?.addEventListener('submit',e=>{
   e.preventDefault();
-  filter={...filter,search:new FormData(e.currentTarget).get('search')||'',page:1};
+  filter={search:new FormData(e.currentTarget).get('search')||'',category:'',sort:'',page:1};
   const query=new URLSearchParams(filter);
   const target='#/shop?'+query;
   if(location.hash===target)render();else location.hash=target;

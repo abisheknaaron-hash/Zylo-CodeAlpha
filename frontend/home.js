@@ -139,7 +139,7 @@ pages.shop = async () => {
       <button class="button" type="submit">Search</button>
     </form>
     ${categoryNotice}
-    <p class="product-count">Showing ${list.length} product${list.length === 1 ? '' : 's'} on this page</p>
+    <p class="product-count">Page ${esc(filter.page)} · Showing ${list.length} product${list.length === 1 ? '' : 's'} on this page</p>
     <div class="grid">${list.map(card).join('') || '<div class="empty-state"><h2>No products found</h2><p>Try adjusting your search or filters.</p></div>'}</div>
     <div class="pagination"><button class="button secondary" data-page="-1" ${filter.page > 1 ? '' : 'disabled'}>Previous</button><button class="button secondary" data-page="1" ${list.length < 12 ? 'disabled' : ''}>Next</button></div>`;
   const num = (n, label) => `<label class="sr-only" for="filter-${n}">${label}</label><input id="filter-${n}" name="${n}" type="number" min="0" placeholder="${label}" aria-label="${label}" value="${esc(filter[n] || '')}">`;
@@ -169,9 +169,9 @@ pages.categories = async () => {
 view.addEventListener('click', e => {
   const category = e.target.closest('[data-cat]')?.dataset.cat;
   if (category) {
-    filter = { search: '', category, sort: '', page: 1 };
-    if (location.hash === '#/shop') render();
-    else location.hash = '#/shop';
+    const target = '#/shop?category=' + encodeURIComponent(category);
+    if (location.hash === target) render();
+    else location.hash = target;
   }
 });
 
